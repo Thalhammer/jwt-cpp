@@ -1,13 +1,13 @@
-#if !__has_include(<tls.h>)
-#error "missing LibreSSL's TLS header!"
-#endif
-
-#include <tls.h>
-
 #include "jwt-cpp/jwt.h"
 
+#include <openssl/x509.h>
+
+#ifndef LIBRESSL_VERSION_NUMBER
+#error "This test expects LibreSSL headers!"
+#endif
+
 int main() {
-	tls_init();
 	jwt::date date;
+	X509_free(X509_new());
 	return 0;
 }
