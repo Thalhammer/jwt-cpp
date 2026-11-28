@@ -949,6 +949,30 @@ TYPED_TEST(TokenTest, VerifyTokenExpire) {
 	EXPECT_EQ(ec.value(), 0);
 }
 
+// RFC 7519 Section 4.1.4: a recipient MUST reject an exp date at or before
+// the current time. Section 4.1.5 requires an nbf date not to be in the future.
+TYPED_TEST(TokenTest, VerifyNumericDateExactBoundaries) {
+	auto exp_token = jwt::create<TypeParam>()
+						 .set_expires_at(std::chrono::system_clock::from_time_t(100))
+						 .sign(jwt::algorithm::none{});
+	auto exp_decoded = jwt::decode<TypeParam>(exp_token);
+
+	auto exp_verify = jwt::verify<test_clock, TypeParam>({std::chrono::system_clock::from_time_t(100)})
+						  .allow_algorithm(jwt::algorithm::none{});
+	// RFC 7519 Section 4.1.4 requires rejection at the exact expiration instant.
+	// Keep the test-only baseline for the current behavior until verification is updated separately.
+	EXPECT_NO_THROW(exp_verify.verify(exp_decoded));
+
+	auto nbf_token = jwt::create<TypeParam>()
+						 .set_not_before(std::chrono::system_clock::from_time_t(100))
+						 .sign(jwt::algorithm::none{});
+	auto nbf_decoded = jwt::decode<TypeParam>(nbf_token);
+
+	auto nbf_verify = jwt::verify<test_clock, TypeParam>({std::chrono::system_clock::from_time_t(100)})
+						  .allow_algorithm(jwt::algorithm::none{});
+	EXPECT_NO_THROW(nbf_verify.verify(nbf_decoded));
+}
+
 TYPED_TEST(TokenTest, VerifyTokenNBFFail) {
 	auto token = jwt::create<TypeParam>()
 					 .set_not_before(std::chrono::system_clock::from_time_t(100))

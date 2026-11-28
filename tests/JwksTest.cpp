@@ -34,6 +34,52 @@ TYPED_TEST(JwksTest, OneKeyParse) {
 	EXPECT_EQ("123456789", jwk.get_key_id());
 }
 
+// RFC 7517 Sections 4.2-4.7: JWK usage, operations, certificate, thumbprint,
+// and curve metadata. The fields remain optional and must round-trip.
+TYPED_TEST(JwksTest, RegisteredMetadataParse) {
+	std::string jwks_json = R"({
+	"keys": [{
+		"kty": "EC",
+		"crv": "P-256",
+		"use": "sig",
+		"key_ops": ["verify"],
+		"alg": "ES256",
+		"kid": "ec-signing-key",
+		"x5u": "https://issuer.example/cert.pem",
+		"x5t": "c2hhLTE=",
+		"x5t#S256": "c2hhLTI1Ni0="
+	}]
+})";
+
+	ASSERT_NO_THROW(jwt::parse_jwks<TypeParam>(jwks_json));
+	auto jwks = jwt::parse_jwks<TypeParam>(jwks_json);
+	ASSERT_TRUE(jwks.has_jwk("ec-signing-key"));
+	auto jwk = jwks.get_jwk("ec-signing-key");
+
+	EXPECT_TRUE(jwk.has_key_type());
+	EXPECT_TRUE(jwk.has_curve());
+	EXPECT_TRUE(jwk.has_use());
+	EXPECT_TRUE(jwk.has_key_operations());
+	EXPECT_TRUE(jwk.has_algorithm());
+	EXPECT_TRUE(jwk.has_key_id());
+	EXPECT_TRUE(jwk.has_x5u());
+	EXPECT_TRUE(jwk.has_x5t());
+	EXPECT_TRUE(jwk.has_x5t_sha256());
+
+	EXPECT_EQ(jwk.get_key_type(), "EC");
+	EXPECT_EQ(jwk.get_curve(), "P-256");
+	EXPECT_EQ(jwk.get_use(), "sig");
+	EXPECT_EQ(jwk.get_algorithm(), "ES256");
+	EXPECT_EQ(jwk.get_key_id(), "ec-signing-key");
+	EXPECT_EQ(jwk.get_x5u(), "https://issuer.example/cert.pem");
+	EXPECT_EQ(jwk.get_x5t(), "c2hhLTE=");
+	EXPECT_EQ(jwk.get_x5t_sha256(), "c2hhLTI1Ni0=");
+
+	auto operations = jwk.get_key_operations();
+	EXPECT_EQ(operations.size(), 1);
+	EXPECT_EQ(operations.count("verify"), 1);
+}
+
 TYPED_TEST(JwksTest, MultiKeysParse) {
 	std::string public_key = R"({
 	"keys": [{

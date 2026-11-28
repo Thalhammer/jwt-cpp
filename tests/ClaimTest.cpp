@@ -78,6 +78,52 @@ TYPED_TEST(ClaimTest, SetAudienceAsSet) {
 							 "eyJ0eXAiOiJKV1QiLCJhbGciOiJub25lIn0.eyJhdWQiOlsidGVzdCIsInRlc3QyIl19."));
 }
 
+// RFC 7519 Section 4.1: registered JWT claims.
+// RFC 7515 Section 4.1.10: registered JWS protected header member "kid".
+// RFC 7515 Section 4.1.12: "cty" (and Section 5.2 for "typ") for nested/processable payload metadata.
+TYPED_TEST(ClaimTest, RegisteredClaimsAndHeadersRoundTrip) {
+	const auto timestamp = std::chrono::system_clock::from_time_t(100);
+	auto token = jwt::create<TypeParam>()
+					 .set_issuer("issuer.example")
+					 .set_subject("subject-123")
+					 .set_audience(typename TypeParam::array_type{typename TypeParam::value_type("api-one"),
+																  typename TypeParam::value_type("api-two")})
+					 .set_expires_at(timestamp)
+					 .set_not_before(timestamp)
+					 .set_issued_at(timestamp)
+					 .set_id("jti-123")
+					 .set_key_id("key-123")
+					 .set_content_type("application/json")
+					 .set_type("JWT")
+					 .sign(jwt::algorithm::none{});
+
+	auto decoded = jwt::decode<TypeParam>(token);
+
+	EXPECT_TRUE(decoded.has_issuer());
+	EXPECT_TRUE(decoded.has_subject());
+	EXPECT_TRUE(decoded.has_audience());
+	EXPECT_TRUE(decoded.has_expires_at());
+	EXPECT_TRUE(decoded.has_not_before());
+	EXPECT_TRUE(decoded.has_issued_at());
+	EXPECT_TRUE(decoded.has_id());
+	EXPECT_TRUE(decoded.has_key_id());
+	EXPECT_TRUE(decoded.has_content_type());
+
+	EXPECT_EQ(decoded.get_issuer(), "issuer.example");
+	EXPECT_EQ(decoded.get_subject(), "subject-123");
+	auto audience = decoded.get_audience();
+	EXPECT_EQ(audience.size(), 2);
+	EXPECT_EQ(audience.count("api-one"), 1);
+	EXPECT_EQ(audience.count("api-two"), 1);
+	EXPECT_EQ(decoded.get_expires_at(), timestamp);
+	EXPECT_EQ(decoded.get_not_before(), timestamp);
+	EXPECT_EQ(decoded.get_issued_at(), timestamp);
+	EXPECT_EQ(decoded.get_id(), "jti-123");
+	EXPECT_EQ(decoded.get_key_id(), "key-123");
+	EXPECT_EQ(decoded.get_content_type(), "application/json");
+	EXPECT_EQ(decoded.get_type(), "JWT");
+}
+
 TYPED_TEST(ClaimTest, SetArray) {
 	std::vector<int64_t> vect = {100, 20, 10};
 	auto token = jwt::create<TypeParam>()
