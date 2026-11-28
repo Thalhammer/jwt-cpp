@@ -80,6 +80,32 @@ TYPED_TEST(JwksTest, RegisteredMetadataParse) {
 	EXPECT_EQ(operations.count("verify"), 1);
 }
 
+// RFC 7517 Section 4.3: key_ops is an array of operation names.
+// RFC 7517 Section 4.4: key values can carry an algorithm restriction.
+TYPED_TEST(JwksTest, KeyOperationsMultipleValuesAndAlgorithmRestriction) {
+	std::string jwks_json = R"({
+	"keys": [{
+		"kty": "oct",
+		"use": "sig",
+		"key_ops": ["sign", "verify"],
+		"alg": "HS256",
+		"kid": "symmetric-key"
+	}]
+})";
+
+	auto jwks = jwt::parse_jwks<TypeParam>(jwks_json);
+	ASSERT_TRUE(jwks.has_jwk("symmetric-key"));
+	auto jwk = jwks.get_jwk("symmetric-key");
+
+	EXPECT_EQ(jwk.get_key_type(), "oct");
+	EXPECT_EQ(jwk.get_use(), "sig");
+	EXPECT_EQ(jwk.get_algorithm(), "HS256");
+	auto operations = jwk.get_key_operations();
+	EXPECT_EQ(operations.size(), 2);
+	EXPECT_EQ(operations.count("sign"), 1);
+	EXPECT_EQ(operations.count("verify"), 1);
+}
+
 TYPED_TEST(JwksTest, MultiKeysParse) {
 	std::string public_key = R"({
 	"keys": [{

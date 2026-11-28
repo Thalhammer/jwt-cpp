@@ -124,6 +124,37 @@ TYPED_TEST(ClaimTest, RegisteredClaimsAndHeadersRoundTrip) {
 	EXPECT_EQ(decoded.get_type(), "JWT");
 }
 
+// RFC 7519 Section 4.1: iss, sub, aud, exp, nbf, iat, and jti
+// require the claim types specified by their respective subsections.
+TYPED_TEST(ClaimTest, RegisteredClaimsRejectWrongTypes) {
+	auto token = jwt::create<TypeParam>()
+					 .set_payload_claim("iss", typename TypeParam::value_type(static_cast<int64_t>(123)))
+					 .set_payload_claim("sub", typename TypeParam::value_type(static_cast<int64_t>(123)))
+					 .set_payload_claim("aud", typename TypeParam::value_type(static_cast<int64_t>(123)))
+					 .set_payload_claim("exp", typename TypeParam::value_type("tomorrow"))
+					 .set_payload_claim("nbf", typename TypeParam::value_type(true))
+					 .set_payload_claim("iat", typename TypeParam::value_type("yesterday"))
+					 .set_payload_claim("jti", typename TypeParam::value_type(static_cast<int64_t>(123)))
+					 .sign(jwt::algorithm::none{});
+
+	auto decoded = jwt::decode<TypeParam>(token);
+	EXPECT_TRUE(decoded.has_issuer());
+	EXPECT_TRUE(decoded.has_subject());
+	EXPECT_TRUE(decoded.has_audience());
+	EXPECT_TRUE(decoded.has_expires_at());
+	EXPECT_TRUE(decoded.has_not_before());
+	EXPECT_TRUE(decoded.has_issued_at());
+	EXPECT_TRUE(decoded.has_id());
+
+	EXPECT_ANY_THROW(decoded.get_issuer());
+	EXPECT_ANY_THROW(decoded.get_subject());
+	EXPECT_ANY_THROW(decoded.get_audience());
+	EXPECT_ANY_THROW(decoded.get_expires_at());
+	EXPECT_ANY_THROW(decoded.get_not_before());
+	EXPECT_ANY_THROW(decoded.get_issued_at());
+	EXPECT_ANY_THROW(decoded.get_id());
+}
+
 TYPED_TEST(ClaimTest, SetArray) {
 	std::vector<int64_t> vect = {100, 20, 10};
 	auto token = jwt::create<TypeParam>()
