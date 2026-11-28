@@ -202,7 +202,7 @@ if(JWT_ENABLE_COVERAGE)
     set(COVERAGE_LCOV_IGNORE_ERRORS "${COVERAGE_LCOV_IGNORE_ERRORS},format")
     set(COVERAGE_GENHTML_ARGS --ignore-errors inconsistent)
   endif()
-  setup_target_for_coverage_lcov(NAME coverage EXECUTABLE ${CMAKE_CURRENT_BINARY_DIR}/jwt-cpp-test LCOV_ARGS
-                                 "--ignore-errors" "${COVERAGE_LCOV_IGNORE_ERRORS}" GENHTML_ARGS
-                                 ${COVERAGE_GENHTML_ARGS})
+  setup_target_for_coverage_lcov(
+    NAME coverage EXECUTABLE ${CMAKE_CURRENT_BINARY_DIR}/jwt-cpp-test LCOV_ARGS "--ignore-errors"
+    "${COVERAGE_LCOV_IGNORE_ERRORS}" GENHTML_ARGS ${COVERAGE_GENHTML_ARGS})
 endif()

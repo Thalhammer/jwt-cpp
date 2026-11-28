@@ -738,8 +738,8 @@ TYPED_TEST(TokenTest, VerifyCustomClaimsAcrossJsonTypes) {
 	auto verify = jwt::verify<TypeParam>()
 					  .allow_algorithm(jwt::algorithm::none{})
 					  .with_claim("boolean", jwt::basic_claim<TypeParam>(typename TypeParam::value_type(true)))
-					  .with_claim("integer", jwt::basic_claim<TypeParam>(typename TypeParam::value_type(
-												 static_cast<int64_t>(42))))
+					  .with_claim("integer",
+								  jwt::basic_claim<TypeParam>(typename TypeParam::value_type(static_cast<int64_t>(42))))
 					  .with_claim("number", jwt::basic_claim<TypeParam>(typename TypeParam::value_type(42.5)))
 					  .with_claim("string", jwt::basic_claim<TypeParam>(typename TypeParam::value_type(string_value)))
 					  .with_claim("array", array_claim)
@@ -1015,16 +1015,18 @@ TYPED_TEST(TokenTest, VerifyNumericDateExactBoundaries) {
 TYPED_TEST(TokenTest, MalformedNumericDateClaimsReportTypeMismatch) {
 	const auto current_time = std::chrono::system_clock::from_time_t(100);
 	const auto verify = jwt::verify<test_clock, TypeParam>({current_time}).allow_algorithm(jwt::algorithm::none{});
-	const std::vector<std::pair<std::string, std::string>> malformed_claims{
-		{"exp", R"("1754561127")"}, {"iat", R"("1754561127")"}, {"nbf", R"("1754561127")"},
-		{"exp", "null"},             {"iat", "null"},             {"nbf", "null"}};
+	const std::vector<std::pair<std::string, std::string>> malformed_claims{{"exp", R"("1754561127")"},
+																			{"iat", R"("1754561127")"},
+																			{"nbf", R"("1754561127")"},
+																			{"exp", "null"},
+																			{"iat", "null"},
+																			{"nbf", "null"}};
 
 	for (const auto& malformed_claim : malformed_claims) {
 		typename TypeParam::value_type value;
 		ASSERT_TRUE(TypeParam::parse(value, malformed_claim.second));
-		auto token = jwt::create<TypeParam>()
-						 .set_payload_claim(malformed_claim.first, value)
-						 .sign(jwt::algorithm::none{});
+		auto token =
+			jwt::create<TypeParam>().set_payload_claim(malformed_claim.first, value).sign(jwt::algorithm::none{});
 		auto decoded = jwt::decode<TypeParam>(token);
 
 		EXPECT_THROW(verify.verify(decoded), jwt::error::token_verification_exception);
@@ -1039,9 +1041,7 @@ TYPED_TEST(TokenTest, MalformedNumericDateClaimsReportTypeMismatch) {
 TYPED_TEST(TokenTest, VerifyFractionalNumericDateClaim) {
 	typename TypeParam::value_type value;
 	ASSERT_TRUE(TypeParam::parse(value, "100.5"));
-	auto token = jwt::create<TypeParam>()
-					 .set_payload_claim("exp", value)
-					 .sign(jwt::algorithm::none{});
+	auto token = jwt::create<TypeParam>().set_payload_claim("exp", value).sign(jwt::algorithm::none{});
 	auto decoded = jwt::decode<TypeParam>(token);
 
 	auto verify = jwt::verify<test_clock, TypeParam>({std::chrono::system_clock::from_time_t(100)})
@@ -1118,17 +1118,13 @@ TYPED_TEST(TokenTest, VerifyRegisteredStringAndAudienceClaims) {
 						.with_id("jti-123");
 	EXPECT_NO_THROW(verifier.verify(decoded));
 
-	EXPECT_THROW(jwt::verify<TypeParam>()
-					 .allow_algorithm(jwt::algorithm::none{})
-					 .with_issuer("ISSUER.example")
-					 .verify(decoded),
-				 jwt::error::token_verification_exception);
+	EXPECT_THROW(
+		jwt::verify<TypeParam>().allow_algorithm(jwt::algorithm::none{}).with_issuer("ISSUER.example").verify(decoded),
+		jwt::error::token_verification_exception);
 
-	EXPECT_THROW(jwt::verify<TypeParam>()
-					 .allow_algorithm(jwt::algorithm::none{})
-					 .with_audience("api-three")
-					 .verify(decoded),
-				 jwt::error::token_verification_exception);
+	EXPECT_THROW(
+		jwt::verify<TypeParam>().allow_algorithm(jwt::algorithm::none{}).with_audience("api-three").verify(decoded),
+		jwt::error::token_verification_exception);
 }
 
 TYPED_TEST(TokenTest, VerifyTokenNBFFail) {

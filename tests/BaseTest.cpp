@@ -137,29 +137,21 @@ TEST(BaseTest, Base64TrimURL) {
 // RFC 4648 Section 10: Base64url test vectors, with the padding omitted
 // as required by RFC 7515 Section 2 and RFC 7519 terminology.
 TEST(BaseTest, Base64URLRFC4648Vectors) {
-	ASSERT_EQ("Zg", jwt::base::trim<jwt::alphabet::base64url>(
-					   jwt::base::encode<jwt::alphabet::base64url>("f")));
-	ASSERT_EQ("Zm8", jwt::base::trim<jwt::alphabet::base64url>(
-						 jwt::base::encode<jwt::alphabet::base64url>("fo")));
-	ASSERT_EQ("Zm9v", jwt::base::trim<jwt::alphabet::base64url>(
-						  jwt::base::encode<jwt::alphabet::base64url>("foo")));
-	ASSERT_EQ("Zm9vYg", jwt::base::trim<jwt::alphabet::base64url>(
-							jwt::base::encode<jwt::alphabet::base64url>("foob")));
-	ASSERT_EQ("Zm9vYmE", jwt::base::trim<jwt::alphabet::base64url>(
-							 jwt::base::encode<jwt::alphabet::base64url>("fooba")));
-	ASSERT_EQ("Zm9vYmFy", jwt::base::trim<jwt::alphabet::base64url>(
-							  jwt::base::encode<jwt::alphabet::base64url>("foobar")));
+	ASSERT_EQ("Zg", jwt::base::trim<jwt::alphabet::base64url>(jwt::base::encode<jwt::alphabet::base64url>("f")));
+	ASSERT_EQ("Zm8", jwt::base::trim<jwt::alphabet::base64url>(jwt::base::encode<jwt::alphabet::base64url>("fo")));
+	ASSERT_EQ("Zm9v", jwt::base::trim<jwt::alphabet::base64url>(jwt::base::encode<jwt::alphabet::base64url>("foo")));
+	ASSERT_EQ("Zm9vYg", jwt::base::trim<jwt::alphabet::base64url>(jwt::base::encode<jwt::alphabet::base64url>("foob")));
+	ASSERT_EQ("Zm9vYmE",
+			  jwt::base::trim<jwt::alphabet::base64url>(jwt::base::encode<jwt::alphabet::base64url>("fooba")));
+	ASSERT_EQ("Zm9vYmFy",
+			  jwt::base::trim<jwt::alphabet::base64url>(jwt::base::encode<jwt::alphabet::base64url>("foobar")));
 
-	ASSERT_EQ("f", jwt::base::decode<jwt::alphabet::base64url>(
-					   jwt::base::pad<jwt::alphabet::base64url>("Zg")));
-	ASSERT_EQ("fo", jwt::base::decode<jwt::alphabet::base64url>(
-						jwt::base::pad<jwt::alphabet::base64url>("Zm8")));
-	ASSERT_EQ("foo", jwt::base::decode<jwt::alphabet::base64url>(
-						 jwt::base::pad<jwt::alphabet::base64url>("Zm9v")));
-	ASSERT_EQ("foob", jwt::base::decode<jwt::alphabet::base64url>(
-						  jwt::base::pad<jwt::alphabet::base64url>("Zm9vYg")));
-	ASSERT_EQ("fooba", jwt::base::decode<jwt::alphabet::base64url>(
-						   jwt::base::pad<jwt::alphabet::base64url>("Zm9vYmE")));
-	ASSERT_EQ("foobar", jwt::base::decode<jwt::alphabet::base64url>(
-							jwt::base::pad<jwt::alphabet::base64url>("Zm9vYmFy")));
+	ASSERT_EQ("f", jwt::base::decode<jwt::alphabet::base64url>(jwt::base::pad<jwt::alphabet::base64url>("Zg")));
+	ASSERT_EQ("fo", jwt::base::decode<jwt::alphabet::base64url>(jwt::base::pad<jwt::alphabet::base64url>("Zm8")));
+	ASSERT_EQ("foo", jwt::base::decode<jwt::alphabet::base64url>(jwt::base::pad<jwt::alphabet::base64url>("Zm9v")));
+	ASSERT_EQ("foob", jwt::base::decode<jwt::alphabet::base64url>(jwt::base::pad<jwt::alphabet::base64url>("Zm9vYg")));
+	ASSERT_EQ("fooba",
+			  jwt::base::decode<jwt::alphabet::base64url>(jwt::base::pad<jwt::alphabet::base64url>("Zm9vYmE")));
+	ASSERT_EQ("foobar",
+			  jwt::base::decode<jwt::alphabet::base64url>(jwt::base::pad<jwt::alphabet::base64url>("Zm9vYmFy")));
 }

@@ -3659,9 +3659,7 @@ namespace jwt {
 				return claim.as_date();
 			} catch (const std::bad_cast&) {
 				ec = error::token_verification_error::claim_type_missmatch;
-			} catch (const std::logic_error&) {
-				ec = error::token_verification_error::claim_type_missmatch;
-			}
+			} catch (const std::logic_error&) { ec = error::token_verification_error::claim_type_missmatch; }
 			return {};
 		}
 
