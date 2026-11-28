@@ -30,6 +30,25 @@
             }
         },
         {
+            "name": "mac-coverage",
+            "inherits": ["debug"],
+            "displayName": "macOS Coverage",
+            "description": "macOS coverage with Apple Clang and Homebrew lcov/OpenSSL. Install dependencies with `brew install lcov openssl@3`.",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Darwin"
+            },
+            "binaryDir": "${sourceDir}/build/mac-coverage",
+            "cacheVariables": {
+                "JWT_BUILD_TESTS": "ON",
+                "JWT_ENABLE_COVERAGE": "ON",
+                "CMAKE_CXX_COMPILER": "/usr/bin/clang++",
+                "GCOV_PATH": "/usr/bin/gcov",
+                "OPENSSL_ROOT_DIR": "$env{HOMEBREW_PREFIX}/opt/openssl@3"
+            }
+        },
+        {
             "name": "unit-tests",
             "inherits": ["debug"],
             "displayName": "Unit Tests",
@@ -113,6 +132,15 @@
         {
             "name": "coverage",
             "configurePreset": "coverage",
+            "configuration": "Debug",
+            "targets": [
+                "jwt-cpp-test",
+                "coverage"
+            ]
+        },
+        {
+            "name": "mac-coverage",
+            "configurePreset": "mac-coverage",
             "configuration": "Debug",
             "targets": [
                 "jwt-cpp-test",

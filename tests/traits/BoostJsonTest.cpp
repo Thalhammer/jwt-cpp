@@ -15,6 +15,13 @@ TEST(BoostJsonTest, BasicClaims) {
 	ASSERT_EQ(integer.get_type(), jwt::json::type::integer);
 }
 
+TEST(BoostJsonTest, UnsignedIntegerClaim) {
+	using traits = jwt::traits::boost_json;
+	const traits::value_type value(static_cast<std::uint64_t>(42));
+	EXPECT_EQ(traits::get_type(value), jwt::json::type::integer);
+	EXPECT_EQ(traits::as_integer(value), 42);
+}
+
 TEST(BoostJsonTest, AudienceAsString) {
 	jwt::traits::boost_json::string_type token =
 		"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJ0ZXN0In0.WZnM3SIiSRHsbO3O7Z2bmIzTJ4EC32HRBKfLznHhrh4";

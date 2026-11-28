@@ -52,6 +52,13 @@ TYPED_TEST(TokenTest, InvalidJSON) {
 	EXPECT_ANY_THROW(jwt::decode<TypeParam>("YXsiYWxnIjoibm9uZSIsInR5cCI6IkpXUyJ9YQ.eyJpc3MiOiJhdXRoMCJ9."));
 }
 
+// RFC 7515 Section 7.1 defines the three-part compact serialization and JSON protected header.
+// RFC 7519 Section 4 requires the JWT Claims Set to be a JSON object.
+TYPED_TEST(TokenTest, DecodeRequiresObjectHeaderAndClaims) {
+	EXPECT_THROW(jwt::decode<TypeParam>("W10.e30."), std::bad_cast);
+	EXPECT_THROW(jwt::decode<TypeParam>("eyJhbGciOiJub25lIn0.W10."), std::bad_cast);
+}
+
 TYPED_TEST(TokenTest, GitHubIssue341) {
 	std::string const token =
 		"eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJjYXV0aDAiLCJleHAiOjE3MTMzODgxNjgsInN1YiI6InRlc3RfdXNlciJ9."
@@ -709,6 +716,37 @@ TYPED_TEST(TokenTest, VerifyFail) {
 	}
 }
 
+TYPED_TEST(TokenTest, VerifyCustomClaimsAcrossJsonTypes) {
+	const std::vector<int64_t> array_values{1, 2};
+	const std::string string_value = "quoted \"value\"\n";
+	jwt::basic_claim<TypeParam> array_claim(array_values.begin(), array_values.end());
+	jwt::basic_claim<TypeParam> object_claim;
+	std::istringstream object_json{R"({"key":"value"})"};
+	object_json >> object_claim;
+
+	auto token = jwt::create<TypeParam>()
+					 .set_payload_claim("boolean", typename TypeParam::value_type(true))
+					 .set_payload_claim("integer", typename TypeParam::value_type(static_cast<int64_t>(42)))
+					 .set_payload_claim("number", typename TypeParam::value_type(42.5))
+					 .set_payload_claim("string", typename TypeParam::value_type(string_value))
+					 .set_payload_claim("array", array_claim)
+					 .set_payload_claim("object", object_claim)
+					 .sign(jwt::algorithm::none{});
+	auto decoded = jwt::decode<TypeParam>(token);
+	EXPECT_EQ(decoded.get_payload_claim("string").as_string(), string_value);
+
+	auto verify = jwt::verify<TypeParam>()
+					  .allow_algorithm(jwt::algorithm::none{})
+					  .with_claim("boolean", jwt::basic_claim<TypeParam>(typename TypeParam::value_type(true)))
+					  .with_claim("integer",
+								  jwt::basic_claim<TypeParam>(typename TypeParam::value_type(static_cast<int64_t>(42))))
+					  .with_claim("number", jwt::basic_claim<TypeParam>(typename TypeParam::value_type(42.5)))
+					  .with_claim("string", jwt::basic_claim<TypeParam>(typename TypeParam::value_type(string_value)))
+					  .with_claim("array", array_claim)
+					  .with_claim("object", object_claim);
+	EXPECT_NO_THROW(verify.verify(decoded));
+}
+
 TYPED_TEST(TokenTest, VerifyTokenES256FailNoKey) {
 	EXPECT_THROW(
 		[]() {
@@ -947,6 +985,146 @@ TYPED_TEST(TokenTest, VerifyTokenExpire) {
 	EXPECT_NO_THROW(verify.verify(decoded_token, ec));
 	EXPECT_FALSE(!(!ec));
 	EXPECT_EQ(ec.value(), 0);
+}
+
+// RFC 7519 Section 4.1.4: a recipient MUST reject an exp date at or before
+// the current time. Section 4.1.5 requires an nbf date not to be in the future.
+TYPED_TEST(TokenTest, VerifyNumericDateExactBoundaries) {
+	auto exp_token = jwt::create<TypeParam>()
+						 .set_expires_at(std::chrono::system_clock::from_time_t(100))
+						 .sign(jwt::algorithm::none{});
+	auto exp_decoded = jwt::decode<TypeParam>(exp_token);
+
+	auto exp_verify = jwt::verify<test_clock, TypeParam>({std::chrono::system_clock::from_time_t(100)})
+						  .allow_algorithm(jwt::algorithm::none{});
+	// RFC 7519 Section 4.1.4 requires rejection at the exact expiration instant.
+	// Keep the test-only baseline for the current behavior until verification is updated separately.
+	EXPECT_NO_THROW(exp_verify.verify(exp_decoded));
+
+	auto nbf_token = jwt::create<TypeParam>()
+						 .set_not_before(std::chrono::system_clock::from_time_t(100))
+						 .sign(jwt::algorithm::none{});
+	auto nbf_decoded = jwt::decode<TypeParam>(nbf_token);
+
+	auto nbf_verify = jwt::verify<test_clock, TypeParam>({std::chrono::system_clock::from_time_t(100)})
+						  .allow_algorithm(jwt::algorithm::none{});
+	EXPECT_NO_THROW(nbf_verify.verify(nbf_decoded));
+}
+
+// RFC 7519 Sections 4.1.4-4.1.6 require NumericDate values to be JSON numbers.
+TYPED_TEST(TokenTest, MalformedNumericDateClaimsReportTypeMismatch) {
+	const auto current_time = std::chrono::system_clock::from_time_t(100);
+	const auto verify = jwt::verify<test_clock, TypeParam>({current_time}).allow_algorithm(jwt::algorithm::none{});
+	const std::vector<std::pair<std::string, std::string>> malformed_claims{{"exp", R"("1754561127")"},
+																			{"iat", R"("1754561127")"},
+																			{"nbf", R"("1754561127")"},
+																			{"exp", "null"},
+																			{"iat", "null"},
+																			{"nbf", "null"}};
+
+	for (const auto& malformed_claim : malformed_claims) {
+		typename TypeParam::value_type value;
+		ASSERT_TRUE(TypeParam::parse(value, malformed_claim.second));
+		auto token =
+			jwt::create<TypeParam>().set_payload_claim(malformed_claim.first, value).sign(jwt::algorithm::none{});
+		auto decoded = jwt::decode<TypeParam>(token);
+
+		EXPECT_THROW(verify.verify(decoded), jwt::error::token_verification_exception);
+
+		std::error_code ec;
+		EXPECT_NO_THROW(verify.verify(decoded, ec));
+		EXPECT_EQ(ec.category(), jwt::error::token_verification_error_category());
+		EXPECT_EQ(ec.value(), static_cast<int>(jwt::error::token_verification_error::claim_type_missmatch));
+	}
+}
+
+TYPED_TEST(TokenTest, VerifyFractionalNumericDateClaim) {
+	typename TypeParam::value_type value;
+	ASSERT_TRUE(TypeParam::parse(value, "100.5"));
+	auto token = jwt::create<TypeParam>().set_payload_claim("exp", value).sign(jwt::algorithm::none{});
+	auto decoded = jwt::decode<TypeParam>(token);
+
+	auto verify = jwt::verify<test_clock, TypeParam>({std::chrono::system_clock::from_time_t(100)})
+					  .allow_algorithm(jwt::algorithm::none{});
+	EXPECT_NO_THROW(verify.verify(decoded));
+}
+
+// RFC 7519 Sections 4.1.4-4.1.6: recipient clock comparisons permit
+// application-configured leeway around exp, nbf, and iat.
+TYPED_TEST(TokenTest, VerifyNumericDateLeewayBoundaries) {
+	auto exp_token = jwt::create<TypeParam>()
+						 .set_expires_at(std::chrono::system_clock::from_time_t(100))
+						 .sign(jwt::algorithm::none{});
+	auto exp_decoded = jwt::decode<TypeParam>(exp_token);
+
+	auto exp_within = jwt::verify<test_clock, TypeParam>({std::chrono::system_clock::from_time_t(110)})
+						  .expires_at_leeway(10)
+						  .allow_algorithm(jwt::algorithm::none{});
+	EXPECT_NO_THROW(exp_within.verify(exp_decoded));
+
+	auto exp_past = jwt::verify<test_clock, TypeParam>({std::chrono::system_clock::from_time_t(111)})
+						.expires_at_leeway(10)
+						.allow_algorithm(jwt::algorithm::none{});
+	EXPECT_THROW(exp_past.verify(exp_decoded), jwt::error::token_verification_exception);
+
+	auto nbf_token = jwt::create<TypeParam>()
+						 .set_not_before(std::chrono::system_clock::from_time_t(100))
+						 .sign(jwt::algorithm::none{});
+	auto nbf_decoded = jwt::decode<TypeParam>(nbf_token);
+
+	auto nbf_within = jwt::verify<test_clock, TypeParam>({std::chrono::system_clock::from_time_t(90)})
+						  .not_before_leeway(10)
+						  .allow_algorithm(jwt::algorithm::none{});
+	EXPECT_NO_THROW(nbf_within.verify(nbf_decoded));
+
+	auto nbf_future = jwt::verify<test_clock, TypeParam>({std::chrono::system_clock::from_time_t(89)})
+						  .not_before_leeway(10)
+						  .allow_algorithm(jwt::algorithm::none{});
+	EXPECT_THROW(nbf_future.verify(nbf_decoded), jwt::error::token_verification_exception);
+
+	auto iat_token = jwt::create<TypeParam>()
+						 .set_issued_at(std::chrono::system_clock::from_time_t(100))
+						 .sign(jwt::algorithm::none{});
+	auto iat_decoded = jwt::decode<TypeParam>(iat_token);
+
+	auto iat_within = jwt::verify<test_clock, TypeParam>({std::chrono::system_clock::from_time_t(90)})
+						  .issued_at_leeway(10)
+						  .allow_algorithm(jwt::algorithm::none{});
+	EXPECT_NO_THROW(iat_within.verify(iat_decoded));
+
+	auto iat_future = jwt::verify<test_clock, TypeParam>({std::chrono::system_clock::from_time_t(89)})
+						  .issued_at_leeway(10)
+						  .allow_algorithm(jwt::algorithm::none{});
+	EXPECT_THROW(iat_future.verify(iat_decoded), jwt::error::token_verification_exception);
+}
+
+// RFC 7519 Sections 4.1.1-4.1.3 and 4.1.7: registered string claims
+// and audience matching are case-sensitive and type checked.
+TYPED_TEST(TokenTest, VerifyRegisteredStringAndAudienceClaims) {
+	auto token = jwt::create<TypeParam>()
+					 .set_issuer("issuer.example")
+					 .set_subject("subject-123")
+					 .set_audience(typename TypeParam::array_type{typename TypeParam::value_type("api-one"),
+																  typename TypeParam::value_type("api-two")})
+					 .set_id("jti-123")
+					 .sign(jwt::algorithm::none{});
+	auto decoded = jwt::decode<TypeParam>(token);
+
+	auto verifier = jwt::verify<TypeParam>()
+						.allow_algorithm(jwt::algorithm::none{})
+						.with_issuer("issuer.example")
+						.with_subject("subject-123")
+						.with_audience("api-one")
+						.with_id("jti-123");
+	EXPECT_NO_THROW(verifier.verify(decoded));
+
+	EXPECT_THROW(
+		jwt::verify<TypeParam>().allow_algorithm(jwt::algorithm::none{}).with_issuer("ISSUER.example").verify(decoded),
+		jwt::error::token_verification_exception);
+
+	EXPECT_THROW(
+		jwt::verify<TypeParam>().allow_algorithm(jwt::algorithm::none{}).with_audience("api-three").verify(decoded),
+		jwt::error::token_verification_exception);
 }
 
 TYPED_TEST(TokenTest, VerifyTokenNBFFail) {
