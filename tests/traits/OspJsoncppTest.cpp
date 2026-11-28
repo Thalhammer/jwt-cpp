@@ -22,6 +22,13 @@ TEST(OspJsoncppTest, UnsignedIntegerClaim) {
 	EXPECT_EQ(traits::as_integer(value), 42);
 }
 
+TEST(OspJsoncppTest, ObjectLookupMissingKeyThrows) {
+	jwt::traits::open_source_parsers_jsoncpp::object_type object;
+	object["present"] = "value";
+
+	EXPECT_THROW(object.at("missing"), std::out_of_range);
+}
+
 TEST(OspJsoncppTest, AudienceAsString) {
 	jwt::traits::open_source_parsers_jsoncpp::string_type token =
 		"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJ0ZXN0In0.WZnM3SIiSRHsbO3O7Z2bmIzTJ4EC32HRBKfLznHhrh4";
