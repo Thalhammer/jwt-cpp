@@ -3649,6 +3649,22 @@ namespace jwt {
 		/// Supported algorithms
 		std::unordered_map<std::string, std::shared_ptr<algo_base>> algs;
 
+		static date get_date_claim(const basic_claim_t& claim, std::error_code& ec) {
+			try {
+				const auto type = claim.get_type();
+				if (type != json::type::integer && type != json::type::number) {
+					ec = error::token_verification_error::claim_type_missmatch;
+					return {};
+				}
+				return claim.as_date();
+			} catch (const std::bad_cast&) {
+				ec = error::token_verification_error::claim_type_missmatch;
+			} catch (const std::logic_error&) {
+				ec = error::token_verification_error::claim_type_missmatch;
+			}
+			return {};
+		}
+
 	public:
 		/**
 		 * Constructor for building a new verifier instance
@@ -3657,21 +3673,24 @@ namespace jwt {
 		explicit verifier(Clock c) : clock(c) {
 			claims["exp"] = [](const verify_ops::verify_context<json_traits>& ctx, std::error_code& ec) {
 				if (!ctx.jwt.has_expires_at()) return;
-				auto exp = ctx.jwt.get_expires_at();
+				auto exp = get_date_claim(ctx.jwt.get_payload_claim("exp"), ec);
+				if (ec) return;
 				if (ctx.current_time > exp + std::chrono::seconds(ctx.default_leeway)) {
 					ec = error::token_verification_error::token_expired;
 				}
 			};
 			claims["iat"] = [](const verify_ops::verify_context<json_traits>& ctx, std::error_code& ec) {
 				if (!ctx.jwt.has_issued_at()) return;
-				auto iat = ctx.jwt.get_issued_at();
+				auto iat = get_date_claim(ctx.jwt.get_payload_claim("iat"), ec);
+				if (ec) return;
 				if (ctx.current_time < iat - std::chrono::seconds(ctx.default_leeway)) {
 					ec = error::token_verification_error::token_expired;
 				}
 			};
 			claims["nbf"] = [](const verify_ops::verify_context<json_traits>& ctx, std::error_code& ec) {
 				if (!ctx.jwt.has_not_before()) return;
-				auto nbf = ctx.jwt.get_not_before();
+				auto nbf = get_date_claim(ctx.jwt.get_payload_claim("nbf"), ec);
+				if (ec) return;
 				if (ctx.current_time < nbf - std::chrono::seconds(ctx.default_leeway)) {
 					ec = error::token_verification_error::token_expired;
 				}

@@ -1011,6 +1011,44 @@ TYPED_TEST(TokenTest, VerifyNumericDateExactBoundaries) {
 	EXPECT_NO_THROW(nbf_verify.verify(nbf_decoded));
 }
 
+// RFC 7519 Sections 4.1.4-4.1.6 require NumericDate values to be JSON numbers.
+TYPED_TEST(TokenTest, MalformedNumericDateClaimsReportTypeMismatch) {
+	const auto current_time = std::chrono::system_clock::from_time_t(100);
+	const auto verify = jwt::verify<test_clock, TypeParam>({current_time}).allow_algorithm(jwt::algorithm::none{});
+	const std::vector<std::pair<std::string, std::string>> malformed_claims{
+		{"exp", R"("1754561127")"}, {"iat", R"("1754561127")"}, {"nbf", R"("1754561127")"},
+		{"exp", "null"},             {"iat", "null"},             {"nbf", "null"}};
+
+	for (const auto& malformed_claim : malformed_claims) {
+		typename TypeParam::value_type value;
+		ASSERT_TRUE(TypeParam::parse(value, malformed_claim.second));
+		auto token = jwt::create<TypeParam>()
+						 .set_payload_claim(malformed_claim.first, value)
+						 .sign(jwt::algorithm::none{});
+		auto decoded = jwt::decode<TypeParam>(token);
+
+		EXPECT_THROW(verify.verify(decoded), jwt::error::token_verification_exception);
+
+		std::error_code ec;
+		EXPECT_NO_THROW(verify.verify(decoded, ec));
+		EXPECT_EQ(ec.category(), jwt::error::token_verification_error_category());
+		EXPECT_EQ(ec.value(), static_cast<int>(jwt::error::token_verification_error::claim_type_missmatch));
+	}
+}
+
+TYPED_TEST(TokenTest, VerifyFractionalNumericDateClaim) {
+	typename TypeParam::value_type value;
+	ASSERT_TRUE(TypeParam::parse(value, "100.5"));
+	auto token = jwt::create<TypeParam>()
+					 .set_payload_claim("exp", value)
+					 .sign(jwt::algorithm::none{});
+	auto decoded = jwt::decode<TypeParam>(token);
+
+	auto verify = jwt::verify<test_clock, TypeParam>({std::chrono::system_clock::from_time_t(100)})
+					  .allow_algorithm(jwt::algorithm::none{});
+	EXPECT_NO_THROW(verify.verify(decoded));
+}
+
 // RFC 7519 Sections 4.1.4-4.1.6: recipient clock comparisons permit
 // application-configured leeway around exp, nbf, and iat.
 TYPED_TEST(TokenTest, VerifyNumericDateLeewayBoundaries) {
