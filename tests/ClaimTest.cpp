@@ -199,6 +199,46 @@ TYPED_TEST(ClaimTest, AsDate) {
 	EXPECT_EQ(c.as_date(), std::chrono::system_clock::from_time_t(10));
 }
 
+// RFC 8259 Sections 3-7 define JSON values, objects, arrays, numbers, and strings.
+TYPED_TEST(ClaimTest, JsonTraitPrimitiveAndContainerConversions) {
+	typename TypeParam::value_type boolean_value;
+	ASSERT_TRUE(TypeParam::parse(boolean_value, "true"));
+	EXPECT_EQ(TypeParam::get_type(boolean_value), jwt::json::type::boolean);
+	EXPECT_TRUE(TypeParam::as_boolean(boolean_value));
+
+	typename TypeParam::value_type integer_value;
+	ASSERT_TRUE(TypeParam::parse(integer_value, "42"));
+	EXPECT_EQ(TypeParam::get_type(integer_value), jwt::json::type::integer);
+	EXPECT_EQ(TypeParam::as_integer(integer_value), 42);
+	EXPECT_THROW(TypeParam::as_boolean(integer_value), std::bad_cast);
+
+	typename TypeParam::value_type number_value;
+	ASSERT_TRUE(TypeParam::parse(number_value, "42.5"));
+	EXPECT_EQ(TypeParam::get_type(number_value), jwt::json::type::number);
+	EXPECT_DOUBLE_EQ(TypeParam::as_number(number_value), 42.5);
+	EXPECT_THROW(TypeParam::as_integer(number_value), std::bad_cast);
+
+	typename TypeParam::value_type string_value;
+	ASSERT_TRUE(TypeParam::parse(string_value, R"("line\n\"quoted\"-\u20AC")"));
+	EXPECT_EQ(TypeParam::get_type(string_value), jwt::json::type::string);
+	EXPECT_EQ(TypeParam::as_string(string_value), "line\n\"quoted\"-\xE2\x82\xAC");
+	EXPECT_THROW(TypeParam::as_boolean(string_value), std::bad_cast);
+
+	typename TypeParam::value_type array_value;
+	ASSERT_TRUE(TypeParam::parse(array_value, "[1, 2]"));
+	EXPECT_EQ(TypeParam::get_type(array_value), jwt::json::type::array);
+	EXPECT_EQ(TypeParam::as_array(array_value).size(), 2);
+
+	typename TypeParam::value_type object_value;
+	ASSERT_TRUE(TypeParam::parse(object_value, R"({"key":"value"})"));
+	EXPECT_EQ(TypeParam::get_type(object_value), jwt::json::type::object);
+	EXPECT_EQ(TypeParam::as_string(TypeParam::as_object(object_value).at("key")), "value");
+
+	typename TypeParam::value_type null_value;
+	ASSERT_TRUE(TypeParam::parse(null_value, "null"));
+	EXPECT_THROW(TypeParam::get_type(null_value), std::logic_error);
+}
+
 TEST(ClaimTest, PicoJSONTraitsAccessorsThrow) {
 	jwt::traits::kazuho_picojson::value_type val;
 	EXPECT_THROW(jwt::traits::kazuho_picojson::as_array(val), std::bad_cast);

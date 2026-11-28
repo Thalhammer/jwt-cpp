@@ -52,6 +52,13 @@ TYPED_TEST(TokenTest, InvalidJSON) {
 	EXPECT_ANY_THROW(jwt::decode<TypeParam>("YXsiYWxnIjoibm9uZSIsInR5cCI6IkpXUyJ9YQ.eyJpc3MiOiJhdXRoMCJ9."));
 }
 
+// RFC 7515 Section 7.1 defines the three-part compact serialization and JSON protected header.
+// RFC 7519 Section 4 requires the JWT Claims Set to be a JSON object.
+TYPED_TEST(TokenTest, DecodeRequiresObjectHeaderAndClaims) {
+	EXPECT_THROW(jwt::decode<TypeParam>("W10.e30."), std::bad_cast);
+	EXPECT_THROW(jwt::decode<TypeParam>("eyJhbGciOiJub25lIn0.W10."), std::bad_cast);
+}
+
 TYPED_TEST(TokenTest, GitHubIssue341) {
 	std::string const token =
 		"eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJjYXV0aDAiLCJleHAiOjE3MTMzODgxNjgsInN1YiI6InRlc3RfdXNlciJ9."
@@ -707,6 +714,37 @@ TYPED_TEST(TokenTest, VerifyFail) {
 			EXPECT_THROW(verify.verify(decoded_token), jwt::error::token_verification_exception);
 		}
 	}
+}
+
+TYPED_TEST(TokenTest, VerifyCustomClaimsAcrossJsonTypes) {
+	const std::vector<int64_t> array_values{1, 2};
+	const std::string string_value = "quoted \"value\"\n";
+	jwt::basic_claim<TypeParam> array_claim(array_values.begin(), array_values.end());
+	jwt::basic_claim<TypeParam> object_claim;
+	std::istringstream object_json{R"({"key":"value"})"};
+	object_json >> object_claim;
+
+	auto token = jwt::create<TypeParam>()
+					 .set_payload_claim("boolean", typename TypeParam::value_type(true))
+					 .set_payload_claim("integer", typename TypeParam::value_type(static_cast<int64_t>(42)))
+					 .set_payload_claim("number", typename TypeParam::value_type(42.5))
+					 .set_payload_claim("string", typename TypeParam::value_type(string_value))
+					 .set_payload_claim("array", array_claim)
+					 .set_payload_claim("object", object_claim)
+					 .sign(jwt::algorithm::none{});
+	auto decoded = jwt::decode<TypeParam>(token);
+	EXPECT_EQ(decoded.get_payload_claim("string").as_string(), string_value);
+
+	auto verify = jwt::verify<TypeParam>()
+					  .allow_algorithm(jwt::algorithm::none{})
+					  .with_claim("boolean", jwt::basic_claim<TypeParam>(typename TypeParam::value_type(true)))
+					  .with_claim("integer", jwt::basic_claim<TypeParam>(typename TypeParam::value_type(
+												 static_cast<int64_t>(42))))
+					  .with_claim("number", jwt::basic_claim<TypeParam>(typename TypeParam::value_type(42.5)))
+					  .with_claim("string", jwt::basic_claim<TypeParam>(typename TypeParam::value_type(string_value)))
+					  .with_claim("array", array_claim)
+					  .with_claim("object", object_claim);
+	EXPECT_NO_THROW(verify.verify(decoded));
 }
 
 TYPED_TEST(TokenTest, VerifyTokenES256FailNoKey) {
