@@ -1034,7 +1034,7 @@ TYPED_TEST(TokenTest, MalformedNumericDateClaimsReportTypeMismatch) {
 		std::error_code ec;
 		EXPECT_NO_THROW(verify.verify(decoded, ec));
 		EXPECT_EQ(ec.category(), jwt::error::token_verification_error_category());
-		EXPECT_EQ(ec.value(), static_cast<int>(jwt::error::token_verification_error::claim_type_missmatch));
+		EXPECT_EQ(ec.value(), static_cast<int>(jwt::error::token_verification_error::claim_type_mismatch));
 	}
 }
 

@@ -72,10 +72,10 @@ YwIDAQAB
 			auto obj = c.to_json();
 			try {
 				auto roles = obj["my-service"]["roles"].get<nlohmann::json::array_t>();
-				if (roles.end() == std::find(roles.begin(), roles.end(), "foo")) ec = error::claim_value_missmatch;
-			} catch (const std::exception& ex) { ec = error::claim_value_missmatch; }
+				if (roles.end() == std::find(roles.begin(), roles.end(), "foo")) ec = error::claim_value_mismatch;
+			} catch (const std::exception& ex) { ec = error::claim_value_mismatch; }
 		} else
-			ec = error::claim_type_missmatch;
+			ec = error::claim_type_mismatch;
 	};
 
 	/* [verifier check custom claim] */
