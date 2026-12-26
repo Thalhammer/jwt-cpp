@@ -347,10 +347,10 @@ namespace jwt {
 			ok = 0,
 			wrong_algorithm = 10,
 			missing_claim,
-			claim_type_missmatch,
-			claim_value_missmatch,
+			claim_type_mismatch,
+			claim_value_mismatch,
 			token_expired,
-			audience_missmatch
+			audience_mismatch
 		};
 		/**
 		 * \brief Error category for token verification errors
@@ -364,12 +364,12 @@ namespace jwt {
 					case token_verification_error::ok: return "no error";
 					case token_verification_error::wrong_algorithm: return "wrong algorithm";
 					case token_verification_error::missing_claim: return "decoded JWT is missing required claim(s)";
-					case token_verification_error::claim_type_missmatch:
+					case token_verification_error::claim_type_mismatch:
 						return "claim type does not match expected type";
-					case token_verification_error::claim_value_missmatch:
+					case token_verification_error::claim_value_mismatch:
 						return "claim value does not match expected value";
 					case token_verification_error::token_expired: return "token expired";
-					case token_verification_error::audience_missmatch:
+					case token_verification_error::audience_mismatch:
 						return "token doesn't contain the required audience";
 					default: return "unknown token verification error";
 					}
@@ -3443,7 +3443,7 @@ namespace jwt {
 				auto c = get_claim(in_header, ec);
 				if (ec) return {};
 				if (c.get_type() != t) {
-					ec = error::token_verification_error::claim_type_missmatch;
+					ec = error::token_verification_error::claim_type_mismatch;
 					return {};
 				}
 				return c;
@@ -3487,7 +3487,7 @@ namespace jwt {
 					}
 				}();
 				if (!matches) {
-					ec = error::token_verification_error::claim_value_missmatch;
+					ec = error::token_verification_error::claim_value_mismatch;
 					return;
 				}
 			}
@@ -3540,19 +3540,19 @@ namespace jwt {
 				if (ec) return;
 				if (c.get_type() == json::type::string) {
 					if (expected.size() != 1 || *expected.begin() != c.as_string()) {
-						ec = error::token_verification_error::audience_missmatch;
+						ec = error::token_verification_error::audience_mismatch;
 						return;
 					}
 				} else if (c.get_type() == json::type::array) {
 					auto jc = c.as_set();
 					for (auto& e : expected) {
 						if (jc.find(e) == jc.end()) {
-							ec = error::token_verification_error::audience_missmatch;
+							ec = error::token_verification_error::audience_mismatch;
 							return;
 						}
 					}
 				} else {
-					ec = error::token_verification_error::claim_type_missmatch;
+					ec = error::token_verification_error::claim_type_mismatch;
 					return;
 				}
 			}
@@ -3572,7 +3572,7 @@ namespace jwt {
 				const auto c = ctx.get_claim(in_header, json::type::string, ec);
 				if (ec) return;
 				if (to_lower_unicode(c.as_string(), locale) != expected) {
-					ec = error::token_verification_error::claim_value_missmatch;
+					ec = error::token_verification_error::claim_value_mismatch;
 				}
 			}
 
@@ -3654,6 +3654,20 @@ namespace jwt {
 		/// Supported algorithms
 		std::unordered_map<std::string, std::shared_ptr<algo_base>> algs;
 
+		static date get_date_claim(const basic_claim_t& claim, std::error_code& ec) {
+			try {
+				const auto type = claim.get_type();
+				if (type != json::type::integer && type != json::type::number) {
+					ec = error::token_verification_error::claim_type_mismatch;
+					return {};
+				}
+				return claim.as_date();
+			} catch (const std::bad_cast&) {
+				ec = error::token_verification_error::claim_type_mismatch;
+			} catch (const std::logic_error&) { ec = error::token_verification_error::claim_type_mismatch; }
+			return {};
+		}
+
 	public:
 		/**
 		 * Constructor for building a new verifier instance
@@ -3662,21 +3676,24 @@ namespace jwt {
 		explicit verifier(Clock c) : clock(c) {
 			claims["exp"] = [](const verify_ops::verify_context<json_traits>& ctx, std::error_code& ec) {
 				if (!ctx.jwt.has_expires_at()) return;
-				auto exp = ctx.jwt.get_expires_at();
+				auto exp = get_date_claim(ctx.jwt.get_payload_claim("exp"), ec);
+				if (ec) return;
 				if (ctx.current_time > exp + std::chrono::seconds(ctx.default_leeway)) {
 					ec = error::token_verification_error::token_expired;
 				}
 			};
 			claims["iat"] = [](const verify_ops::verify_context<json_traits>& ctx, std::error_code& ec) {
 				if (!ctx.jwt.has_issued_at()) return;
-				auto iat = ctx.jwt.get_issued_at();
+				auto iat = get_date_claim(ctx.jwt.get_payload_claim("iat"), ec);
+				if (ec) return;
 				if (ctx.current_time < iat - std::chrono::seconds(ctx.default_leeway)) {
 					ec = error::token_verification_error::token_expired;
 				}
 			};
 			claims["nbf"] = [](const verify_ops::verify_context<json_traits>& ctx, std::error_code& ec) {
 				if (!ctx.jwt.has_not_before()) return;
-				auto nbf = ctx.jwt.get_not_before();
+				auto nbf = get_date_claim(ctx.jwt.get_payload_claim("nbf"), ec);
+				if (ec) return;
 				if (ctx.current_time < nbf - std::chrono::seconds(ctx.default_leeway)) {
 					ec = error::token_verification_error::token_expired;
 				}

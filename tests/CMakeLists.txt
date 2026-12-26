@@ -193,6 +193,16 @@ if(JWT_ENABLE_COVERAGE)
   include("code-coverage")
   setup_coverage(jwt-cpp-test)
   set(COVERAGE_EXCLUDES "/usr/**" "*test*" "*build*" "**/picojson.h")
-  setup_target_for_coverage_lcov(NAME coverage EXECUTABLE ${CMAKE_CURRENT_BINARY_DIR}/jwt-cpp-test LCOV_ARGS
-                                 "--ignore-errors" "mismatch,mismatch")
+  if(DEFINED ENV{RUNNER_TEMP})
+    list(APPEND COVERAGE_EXCLUDES "$ENV{RUNNER_TEMP}/**")
+  endif()
+  set(COVERAGE_LCOV_IGNORE_ERRORS "mismatch,mismatch,inconsistent")
+  set(COVERAGE_GENHTML_ARGS)
+  if(APPLE)
+    set(COVERAGE_LCOV_IGNORE_ERRORS "${COVERAGE_LCOV_IGNORE_ERRORS},format")
+    set(COVERAGE_GENHTML_ARGS --ignore-errors inconsistent)
+  endif()
+  setup_target_for_coverage_lcov(
+    NAME coverage EXECUTABLE ${CMAKE_CURRENT_BINARY_DIR}/jwt-cpp-test LCOV_ARGS "--ignore-errors"
+    "${COVERAGE_LCOV_IGNORE_ERRORS}" GENHTML_ARGS ${COVERAGE_GENHTML_ARGS})
 endif()

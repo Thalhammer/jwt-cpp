@@ -78,6 +78,83 @@ TYPED_TEST(ClaimTest, SetAudienceAsSet) {
 							 "eyJ0eXAiOiJKV1QiLCJhbGciOiJub25lIn0.eyJhdWQiOlsidGVzdCIsInRlc3QyIl19."));
 }
 
+// RFC 7519 Section 4.1: registered JWT claims.
+// RFC 7515 Section 4.1.10: registered JWS protected header member "kid".
+// RFC 7515 Section 4.1.12: "cty" (and Section 5.2 for "typ") for nested/processable payload metadata.
+TYPED_TEST(ClaimTest, RegisteredClaimsAndHeadersRoundTrip) {
+	const auto timestamp = std::chrono::system_clock::from_time_t(100);
+	auto token = jwt::create<TypeParam>()
+					 .set_issuer("issuer.example")
+					 .set_subject("subject-123")
+					 .set_audience(typename TypeParam::array_type{typename TypeParam::value_type("api-one"),
+																  typename TypeParam::value_type("api-two")})
+					 .set_expires_at(timestamp)
+					 .set_not_before(timestamp)
+					 .set_issued_at(timestamp)
+					 .set_id("jti-123")
+					 .set_key_id("key-123")
+					 .set_content_type("application/json")
+					 .set_type("JWT")
+					 .sign(jwt::algorithm::none{});
+
+	auto decoded = jwt::decode<TypeParam>(token);
+
+	EXPECT_TRUE(decoded.has_issuer());
+	EXPECT_TRUE(decoded.has_subject());
+	EXPECT_TRUE(decoded.has_audience());
+	EXPECT_TRUE(decoded.has_expires_at());
+	EXPECT_TRUE(decoded.has_not_before());
+	EXPECT_TRUE(decoded.has_issued_at());
+	EXPECT_TRUE(decoded.has_id());
+	EXPECT_TRUE(decoded.has_key_id());
+	EXPECT_TRUE(decoded.has_content_type());
+
+	EXPECT_EQ(decoded.get_issuer(), "issuer.example");
+	EXPECT_EQ(decoded.get_subject(), "subject-123");
+	auto audience = decoded.get_audience();
+	EXPECT_EQ(audience.size(), 2);
+	EXPECT_EQ(audience.count("api-one"), 1);
+	EXPECT_EQ(audience.count("api-two"), 1);
+	EXPECT_EQ(decoded.get_expires_at(), timestamp);
+	EXPECT_EQ(decoded.get_not_before(), timestamp);
+	EXPECT_EQ(decoded.get_issued_at(), timestamp);
+	EXPECT_EQ(decoded.get_id(), "jti-123");
+	EXPECT_EQ(decoded.get_key_id(), "key-123");
+	EXPECT_EQ(decoded.get_content_type(), "application/json");
+	EXPECT_EQ(decoded.get_type(), "JWT");
+}
+
+// RFC 7519 Section 4.1: iss, sub, aud, exp, nbf, iat, and jti
+// require the claim types specified by their respective subsections.
+TYPED_TEST(ClaimTest, RegisteredClaimsRejectWrongTypes) {
+	auto token = jwt::create<TypeParam>()
+					 .set_payload_claim("iss", typename TypeParam::value_type(static_cast<int64_t>(123)))
+					 .set_payload_claim("sub", typename TypeParam::value_type(static_cast<int64_t>(123)))
+					 .set_payload_claim("aud", typename TypeParam::value_type(static_cast<int64_t>(123)))
+					 .set_payload_claim("exp", typename TypeParam::value_type("tomorrow"))
+					 .set_payload_claim("nbf", typename TypeParam::value_type(true))
+					 .set_payload_claim("iat", typename TypeParam::value_type("yesterday"))
+					 .set_payload_claim("jti", typename TypeParam::value_type(static_cast<int64_t>(123)))
+					 .sign(jwt::algorithm::none{});
+
+	auto decoded = jwt::decode<TypeParam>(token);
+	EXPECT_TRUE(decoded.has_issuer());
+	EXPECT_TRUE(decoded.has_subject());
+	EXPECT_TRUE(decoded.has_audience());
+	EXPECT_TRUE(decoded.has_expires_at());
+	EXPECT_TRUE(decoded.has_not_before());
+	EXPECT_TRUE(decoded.has_issued_at());
+	EXPECT_TRUE(decoded.has_id());
+
+	EXPECT_ANY_THROW(decoded.get_issuer());
+	EXPECT_ANY_THROW(decoded.get_subject());
+	EXPECT_ANY_THROW(decoded.get_audience());
+	EXPECT_ANY_THROW(decoded.get_expires_at());
+	EXPECT_ANY_THROW(decoded.get_not_before());
+	EXPECT_ANY_THROW(decoded.get_issued_at());
+	EXPECT_ANY_THROW(decoded.get_id());
+}
+
 TYPED_TEST(ClaimTest, SetArray) {
 	std::vector<int64_t> vect = {100, 20, 10};
 	auto token = jwt::create<TypeParam>()
@@ -120,6 +197,46 @@ TYPED_TEST(ClaimTest, AsInt) {
 TYPED_TEST(ClaimTest, AsDate) {
 	jwt::basic_claim<TypeParam> c(typename TypeParam::value_type(static_cast<int64_t>(10)));
 	EXPECT_EQ(c.as_date(), std::chrono::system_clock::from_time_t(10));
+}
+
+// RFC 8259 Sections 3-7 define JSON values, objects, arrays, numbers, and strings.
+TYPED_TEST(ClaimTest, JsonTraitPrimitiveAndContainerConversions) {
+	typename TypeParam::value_type boolean_value;
+	ASSERT_TRUE(TypeParam::parse(boolean_value, "true"));
+	EXPECT_EQ(TypeParam::get_type(boolean_value), jwt::json::type::boolean);
+	EXPECT_TRUE(TypeParam::as_boolean(boolean_value));
+
+	typename TypeParam::value_type integer_value;
+	ASSERT_TRUE(TypeParam::parse(integer_value, "42"));
+	EXPECT_EQ(TypeParam::get_type(integer_value), jwt::json::type::integer);
+	EXPECT_EQ(TypeParam::as_integer(integer_value), 42);
+	EXPECT_THROW(TypeParam::as_boolean(integer_value), std::bad_cast);
+
+	typename TypeParam::value_type number_value;
+	ASSERT_TRUE(TypeParam::parse(number_value, "42.5"));
+	EXPECT_EQ(TypeParam::get_type(number_value), jwt::json::type::number);
+	EXPECT_DOUBLE_EQ(TypeParam::as_number(number_value), 42.5);
+	EXPECT_THROW(TypeParam::as_integer(number_value), std::bad_cast);
+
+	typename TypeParam::value_type string_value;
+	ASSERT_TRUE(TypeParam::parse(string_value, R"("line\n\"quoted\"-\u20AC")"));
+	EXPECT_EQ(TypeParam::get_type(string_value), jwt::json::type::string);
+	EXPECT_EQ(TypeParam::as_string(string_value), "line\n\"quoted\"-\xE2\x82\xAC");
+	EXPECT_THROW(TypeParam::as_boolean(string_value), std::bad_cast);
+
+	typename TypeParam::value_type array_value;
+	ASSERT_TRUE(TypeParam::parse(array_value, "[1, 2]"));
+	EXPECT_EQ(TypeParam::get_type(array_value), jwt::json::type::array);
+	EXPECT_EQ(TypeParam::as_array(array_value).size(), 2);
+
+	typename TypeParam::value_type object_value;
+	ASSERT_TRUE(TypeParam::parse(object_value, R"({"key":"value"})"));
+	EXPECT_EQ(TypeParam::get_type(object_value), jwt::json::type::object);
+	EXPECT_EQ(TypeParam::as_string(TypeParam::as_object(object_value).at("key")), "value");
+
+	typename TypeParam::value_type null_value;
+	ASSERT_TRUE(TypeParam::parse(null_value, "null"));
+	EXPECT_THROW(TypeParam::get_type(null_value), std::logic_error);
 }
 
 TEST(ClaimTest, PicoJSONTraitsAccessorsThrow) {

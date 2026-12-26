@@ -7,6 +7,6 @@ endif()
 include(${COVERAGE_CMAKE})
 
 function(setup_coverage TARGET)
-  target_compile_options(${TARGET} PRIVATE -g -O0 -fprofile-arcs -ftest-coverage)
-  target_link_libraries(${TARGET} PRIVATE gcov)
+  target_compile_options(${TARGET} PRIVATE -g -O0 --coverage)
+  target_link_options(${TARGET} PRIVATE --coverage)
 endfunction()
