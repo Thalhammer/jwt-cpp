@@ -138,13 +138,13 @@ TYPED_TEST(ClaimTest, RegisteredClaimsRejectWrongTypes) {
 					 .sign(jwt::algorithm::none{});
 
 	auto decoded = jwt::decode<TypeParam>(token);
-	EXPECT_TRUE(decoded.has_issuer());
-	EXPECT_TRUE(decoded.has_subject());
-	EXPECT_TRUE(decoded.has_audience());
-	EXPECT_TRUE(decoded.has_expires_at());
-	EXPECT_TRUE(decoded.has_not_before());
-	EXPECT_TRUE(decoded.has_issued_at());
-	EXPECT_TRUE(decoded.has_id());
+	EXPECT_ANY_THROW(decoded.has_issuer());
+	EXPECT_ANY_THROW(decoded.has_subject());
+	EXPECT_ANY_THROW(decoded.has_audience());
+	EXPECT_ANY_THROW(decoded.has_expires_at());
+	EXPECT_ANY_THROW(decoded.has_not_before());
+	EXPECT_ANY_THROW(decoded.has_issued_at());
+	EXPECT_ANY_THROW(decoded.has_id());
 
 	EXPECT_ANY_THROW(decoded.get_issuer());
 	EXPECT_ANY_THROW(decoded.get_subject());
@@ -153,6 +153,21 @@ TYPED_TEST(ClaimTest, RegisteredClaimsRejectWrongTypes) {
 	EXPECT_ANY_THROW(decoded.get_not_before());
 	EXPECT_ANY_THROW(decoded.get_issued_at());
 	EXPECT_ANY_THROW(decoded.get_id());
+}
+
+TYPED_TEST(ClaimTest, RegisteredHeaderPresenceRejectsWrongTypes) {
+	auto token = jwt::create<TypeParam>()
+					 .set_header_claim("alg", typename TypeParam::value_type(static_cast<int64_t>(1)))
+					 .set_header_claim("typ", typename TypeParam::value_type(static_cast<int64_t>(1)))
+					 .set_header_claim("cty", typename TypeParam::value_type(static_cast<int64_t>(1)))
+					 .set_header_claim("kid", typename TypeParam::value_type(static_cast<int64_t>(1)))
+					 .sign(jwt::algorithm::none{});
+	auto decoded = jwt::decode<TypeParam>(token);
+
+	EXPECT_ANY_THROW(decoded.has_algorithm());
+	EXPECT_ANY_THROW(decoded.has_type());
+	EXPECT_ANY_THROW(decoded.has_content_type());
+	EXPECT_ANY_THROW(decoded.has_key_id());
 }
 
 TYPED_TEST(ClaimTest, SetArray) {

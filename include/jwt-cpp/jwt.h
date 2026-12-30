@@ -2787,7 +2787,9 @@ namespace jwt {
 			};
 
 			/**
-			 * Check if a claim is present in the map
+			 * Check if a claim name is present in the map.
+			 *
+			 * This is a presence-only check; it does not validate the claim's JSON type or value.
 			 * \return true if claim was present, false otherwise
 			 */
 			bool has_claim(const typename json_traits::string_type& name) const noexcept {
@@ -2821,40 +2823,82 @@ namespace jwt {
 		using basic_claim_t = basic_claim<json_traits>;
 
 		/**
-		 * Check if issuer is present ("iss")
-		 * \return true if present, false otherwise
+		 * Check if a valid issuer is present ("iss")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_issuer() const noexcept { return has_payload_claim("iss"); }
+		bool has_issuer() const {
+			if (!has_payload_claim("iss")) return false;
+			(void)get_issuer();
+			return true;
+		}
 		/**
-		 * Check if subject is present ("sub")
-		 * \return true if present, false otherwise
+		 * Check if a valid subject is present ("sub")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_subject() const noexcept { return has_payload_claim("sub"); }
+		bool has_subject() const {
+			if (!has_payload_claim("sub")) return false;
+			(void)get_subject();
+			return true;
+		}
 		/**
-		 * Check if audience is present ("aud")
-		 * \return true if present, false otherwise
+		 * Check if a valid audience is present ("aud")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_audience() const noexcept { return has_payload_claim("aud"); }
+		bool has_audience() const {
+			if (!has_payload_claim("aud")) return false;
+			(void)get_audience();
+			return true;
+		}
 		/**
-		 * Check if expires is present ("exp")
-		 * \return true if present, false otherwise
+		 * Check if a valid expiration time is present ("exp")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_expires_at() const noexcept { return has_payload_claim("exp"); }
+		bool has_expires_at() const {
+			if (!has_payload_claim("exp")) return false;
+			(void)get_expires_at();
+			return true;
+		}
 		/**
-		 * Check if not before is present ("nbf")
-		 * \return true if present, false otherwise
+		 * Check if a valid not-before time is present ("nbf")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_not_before() const noexcept { return has_payload_claim("nbf"); }
+		bool has_not_before() const {
+			if (!has_payload_claim("nbf")) return false;
+			(void)get_not_before();
+			return true;
+		}
 		/**
-		 * Check if issued at is present ("iat")
-		 * \return true if present, false otherwise
+		 * Check if a valid issued-at time is present ("iat")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_issued_at() const noexcept { return has_payload_claim("iat"); }
+		bool has_issued_at() const {
+			if (!has_payload_claim("iat")) return false;
+			(void)get_issued_at();
+			return true;
+		}
 		/**
-		 * Check if token id is present ("jti")
-		 * \return true if present, false otherwise
+		 * Check if a valid token id is present ("jti")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_id() const noexcept { return has_payload_claim("jti"); }
+		bool has_id() const {
+			if (!has_payload_claim("jti")) return false;
+			(void)get_id();
+			return true;
+		}
 		/**
 		 * Get issuer claim
 		 * \return issuer as string
@@ -2910,7 +2954,10 @@ namespace jwt {
 		 */
 		typename json_traits::string_type get_id() const { return get_payload_claim("jti").as_string(); }
 		/**
-		 * Check if a payload claim is present
+		 * Check if a payload claim name is present.
+		 *
+		 * This is a presence-only check; it does not validate the claim's JSON type or value.
+		 * Use the typed convenience checks (for example, \c has_issuer()) to validate registered claims.
 		 * \return true if claim was present, false otherwise
 		 */
 		bool has_payload_claim(const typename json_traits::string_type& name) const noexcept {
@@ -2938,25 +2985,49 @@ namespace jwt {
 	public:
 		using basic_claim_t = basic_claim<json_traits>;
 		/**
-		 * Check if algorithm is present ("alg")
-		 * \return true if present, false otherwise
+		 * Check if a valid algorithm is present ("alg")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_algorithm() const noexcept { return has_header_claim("alg"); }
+		bool has_algorithm() const {
+			if (!has_header_claim("alg")) return false;
+			(void)get_algorithm();
+			return true;
+		}
 		/**
-		 * Check if type is present ("typ")
-		 * \return true if present, false otherwise
+		 * Check if a valid type is present ("typ")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_type() const noexcept { return has_header_claim("typ"); }
+		bool has_type() const {
+			if (!has_header_claim("typ")) return false;
+			(void)get_type();
+			return true;
+		}
 		/**
-		 * Check if content type is present ("cty")
-		 * \return true if present, false otherwise
+		 * Check if a valid content type is present ("cty")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_content_type() const noexcept { return has_header_claim("cty"); }
+		bool has_content_type() const {
+			if (!has_header_claim("cty")) return false;
+			(void)get_content_type();
+			return true;
+		}
 		/**
-		 * Check if key id is present ("kid")
-		 * \return true if present, false otherwise
+		 * Check if a valid key id is present ("kid")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_key_id() const noexcept { return has_header_claim("kid"); }
+		bool has_key_id() const {
+			if (!has_header_claim("kid")) return false;
+			(void)get_key_id();
+			return true;
+		}
 		/**
 		 * Get algorithm claim
 		 * \return algorithm as string
@@ -2986,7 +3057,10 @@ namespace jwt {
 		 */
 		typename json_traits::string_type get_key_id() const { return get_header_claim("kid").as_string(); }
 		/**
-		 * Check if a header claim is present
+		 * Check if a header claim name is present.
+		 *
+		 * This is a presence-only check; it does not validate the claim's JSON type or value.
+		 * Use the typed convenience checks (for example, \c has_algorithm()) to validate registered header fields.
 		 * \return true if claim was present, false otherwise
 		 */
 		bool has_header_claim(const typename json_traits::string_type& name) const noexcept {
@@ -3670,7 +3744,7 @@ namespace jwt {
 		 */
 		explicit verifier(Clock c) : clock(c) {
 			claims["exp"] = [](const verify_ops::verify_context<json_traits>& ctx, std::error_code& ec) {
-				if (!ctx.jwt.has_expires_at()) return;
+				if (!ctx.jwt.has_payload_claim("exp")) return;
 				auto exp = get_date_claim(ctx.jwt.get_payload_claim("exp"), ec);
 				if (ec) return;
 				if (ctx.current_time > exp + std::chrono::seconds(ctx.default_leeway)) {
@@ -3678,7 +3752,7 @@ namespace jwt {
 				}
 			};
 			claims["iat"] = [](const verify_ops::verify_context<json_traits>& ctx, std::error_code& ec) {
-				if (!ctx.jwt.has_issued_at()) return;
+				if (!ctx.jwt.has_payload_claim("iat")) return;
 				auto iat = get_date_claim(ctx.jwt.get_payload_claim("iat"), ec);
 				if (ec) return;
 				if (ctx.current_time < iat - std::chrono::seconds(ctx.default_leeway)) {
@@ -3686,7 +3760,7 @@ namespace jwt {
 				}
 			};
 			claims["nbf"] = [](const verify_ops::verify_context<json_traits>& ctx, std::error_code& ec) {
-				if (!ctx.jwt.has_not_before()) return;
+				if (!ctx.jwt.has_payload_claim("nbf")) return;
 				auto nbf = get_date_claim(ctx.jwt.get_payload_claim("nbf"), ec);
 				if (ec) return;
 				if (ctx.current_time < nbf - std::chrono::seconds(ctx.default_leeway)) {
@@ -4003,67 +4077,133 @@ namespace jwt {
 		};
 
 		/**
-		 * Check if a key type is present ("kty")
-		 * \return true if present, false otherwise
+		 * Check if a valid key type is present ("kty")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_key_type() const noexcept { return has_jwk_claim("kty"); }
+		bool has_key_type() const {
+			if (!has_jwk_claim("kty")) return false;
+			(void)get_key_type();
+			return true;
+		}
 
 		/**
-		 * Check if a public key usage indication is present ("use")
-		 * \return true if present, false otherwise
+		 * Check if a valid public key usage indication is present ("use")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_use() const noexcept { return has_jwk_claim("use"); }
+		bool has_use() const {
+			if (!has_jwk_claim("use")) return false;
+			(void)get_use();
+			return true;
+		}
 
 		/**
-		 * Check if a key operations parameter is present ("key_ops")
-		 * \return true if present, false otherwise
+		 * Check if valid key operations are present ("key_ops")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_key_operations() const noexcept { return has_jwk_claim("key_ops"); }
+		bool has_key_operations() const {
+			if (!has_jwk_claim("key_ops")) return false;
+			(void)get_key_operations();
+			return true;
+		}
 
 		/**
-		 * Check if algorithm is present ("alg")
-		 * \return true if present, false otherwise
+		 * Check if a valid algorithm is present ("alg")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_algorithm() const noexcept { return has_jwk_claim("alg"); }
+		bool has_algorithm() const {
+			if (!has_jwk_claim("alg")) return false;
+			(void)get_algorithm();
+			return true;
+		}
 
 		/**
-		 * Check if curve is present ("crv")
-		 * \return true if present, false otherwise
+		 * Check if a valid curve is present ("crv")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_curve() const noexcept { return has_jwk_claim("crv"); }
+		bool has_curve() const {
+			if (!has_jwk_claim("crv")) return false;
+			(void)get_curve();
+			return true;
+		}
 
 		/**
-		 * Check if key id is present ("kid")
-		 * \return true if present, false otherwise
+		 * Check if a valid key id is present ("kid")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_key_id() const noexcept { return has_jwk_claim("kid"); }
+		bool has_key_id() const {
+			if (!has_jwk_claim("kid")) return false;
+			(void)get_key_id();
+			return true;
+		}
 
 		/**
-		 * Check if X509 URL is present ("x5u")
-		 * \return true if present, false otherwise
+		 * Check if a valid X509 URL is present ("x5u")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_x5u() const noexcept { return has_jwk_claim("x5u"); }
+		bool has_x5u() const {
+			if (!has_jwk_claim("x5u")) return false;
+			(void)get_x5u();
+			return true;
+		}
 
 		/**
-		 * Check if X509 Chain is present ("x5c")
-		 * \return true if present, false otherwise
+		 * Check if a valid X509 Chain is present ("x5c")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_x5c() const noexcept { return has_jwk_claim("x5c"); }
+		bool has_x5c() const {
+			if (!has_jwk_claim("x5c")) return false;
+			const auto chain = get_x5c();
+			for (const auto& certificate : chain) {
+				(void)json_traits::as_string(certificate);
+			}
+			return true;
+		}
 
 		/**
-		 * Check if a X509 thumbprint is present ("x5t")
-		 * \return true if present, false otherwise
+		 * Check if a valid X509 thumbprint is present ("x5t")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_x5t() const noexcept { return has_jwk_claim("x5t"); }
+		bool has_x5t() const {
+			if (!has_jwk_claim("x5t")) return false;
+			(void)get_x5t();
+			return true;
+		}
 
 		/**
-		 * Check if a X509 SHA256 thumbprint is present ("x5t#S256")
-		 * \return true if present, false otherwise
+		 * Check if a valid X509 SHA256 thumbprint is present ("x5t#S256")
+		 * \return true if valid and present, false if absent
+		 * \throw std::bad_cast If the present claim has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify the claim value.
 		 */
-		bool has_x5t_sha256() const noexcept { return has_jwk_claim("x5t#S256"); }
+		bool has_x5t_sha256() const {
+			if (!has_jwk_claim("x5t#S256")) return false;
+			(void)get_x5t_sha256();
+			return true;
+		}
 
 		/**
-		 * Check if a jwk claim is present
+		 * Check if a JWK claim name is present.
+		 *
+		 * This is a presence-only check; it does not validate the claim's JSON type or value.
+		 * Use the typed convenience checks (for example, \c has_key_type()) to validate known JWK fields.
 		 * \return true if claim was present, false otherwise
 		 */
 		bool has_jwk_claim(const typename json_traits::string_type& name) const noexcept {
@@ -4145,8 +4285,10 @@ namespace jwt {
 		/**
 		 * Check if a jwk with the kid is present
 		 * \return true if jwk was present, false otherwise
+		 * \throw std::bad_cast If a present key id has the wrong type.
+		 * \throw std::logic_error If the JSON trait cannot classify a key id value.
 		 */
-		bool has_jwk(const typename json_traits::string_type& key_id) const noexcept {
+		bool has_jwk(const typename json_traits::string_type& key_id) const {
 			return find_by_kid(key_id) != end();
 		}
 
@@ -4164,7 +4306,7 @@ namespace jwt {
 	private:
 		jwks_vector_t jwk_claims;
 
-		const_iterator find_by_kid(const typename json_traits::string_type& key_id) const noexcept {
+		const_iterator find_by_kid(const typename json_traits::string_type& key_id) const {
 			return std::find_if(cbegin(), cend(), [key_id](const jwks_t& jwk) {
 				if (!jwk.has_key_id()) { return false; }
 				return jwk.get_key_id() == key_id;

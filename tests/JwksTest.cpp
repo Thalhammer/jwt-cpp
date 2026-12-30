@@ -80,6 +80,40 @@ TYPED_TEST(JwksTest, RegisteredMetadataParse) {
 	EXPECT_EQ(operations.count("verify"), 1);
 }
 
+TYPED_TEST(JwksTest, JwkPresenceChecksRejectWrongTypes) {
+	auto jwk = jwt::parse_jwk<TypeParam>(
+		R"({"kty":1,"use":1,"key_ops":"sign","alg":1,"crv":1,"kid":1,"x5u":1,"x5c":"cert","x5t":1,"x5t#S256":1})");
+
+	EXPECT_ANY_THROW(jwk.has_key_type());
+	EXPECT_ANY_THROW(jwk.has_use());
+	EXPECT_ANY_THROW(jwk.has_key_operations());
+	EXPECT_ANY_THROW(jwk.has_algorithm());
+	EXPECT_ANY_THROW(jwk.has_curve());
+	EXPECT_ANY_THROW(jwk.has_key_id());
+	EXPECT_ANY_THROW(jwk.has_x5u());
+	EXPECT_ANY_THROW(jwk.has_x5c());
+	EXPECT_ANY_THROW(jwk.has_x5t());
+	EXPECT_ANY_THROW(jwk.has_x5t_sha256());
+
+	auto invalid_chain = jwt::parse_jwk<TypeParam>(R"({"x5c":[1]})");
+	EXPECT_ANY_THROW(invalid_chain.has_x5c());
+}
+
+TYPED_TEST(JwksTest, HasJwkPropagatesInvalidKeyIdType) {
+	auto jwks = jwt::parse_jwks<TypeParam>(R"({"keys":[{"kid":1}]})");
+
+	EXPECT_EXIT(
+		{
+			try {
+				(void)jwks.has_jwk("key-id");
+			} catch (const std::bad_cast&) {
+				std::exit(0);
+			}
+			std::exit(1);
+		},
+		::testing::ExitedWithCode(0), "");
+}
+
 // RFC 7517 Section 4.3: key_ops is an array of operation names.
 // RFC 7517 Section 4.4: key values can carry an algorithm restriction.
 TYPED_TEST(JwksTest, KeyOperationsMultipleValuesAndAlgorithmRestriction) {
