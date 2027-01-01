@@ -32,6 +32,15 @@ inline namespace test_keys {
 	extern std::string ed448_priv_key;
 	extern std::string ed448_pub_key;
 	extern std::string ed448_pub_key_invalid;
+	extern std::string mldsa44_priv_key;
+	extern std::string mldsa44_pub_key;
+	extern std::string mldsa44_pub_key_invalid;
+	extern std::string mldsa65_priv_key;
+	extern std::string mldsa65_pub_key;
+	extern std::string mldsa65_pub_key_invalid;
+	extern std::string mldsa87_priv_key;
+	extern std::string mldsa87_pub_key;
+	extern std::string mldsa87_pub_key_invalid;
 } // namespace test_keys
 
 TYPED_TEST(TokenTest, MissingDot) {
@@ -1277,3 +1286,91 @@ TYPED_TEST(TokenTest, MoveDecodedToken) {
 	EXPECT_EQ("JWS", decoded_token0.get_type());
 	EXPECT_EQ("auth0", decoded_token0.get_issuer());
 }
+
+#if defined(JWT_OPENSSL_3_5)
+TYPED_TEST(TokenTest, CreateTokenMLDSA44) {
+	auto token = jwt::create<TypeParam>().set_issuer("auth0").set_type("JWS").sign(
+		jwt::algorithm::mldsa44("", mldsa44_priv_key, "", ""));
+	auto decoded = jwt::decode<TypeParam>(token);
+
+	EXPECT_EQ("ML-DSA-44", decoded.get_algorithm());
+	EXPECT_EQ(2420u, decoded.get_signature().size());
+	EXPECT_NO_THROW(
+		jwt::verify<TypeParam>().allow_algorithm(jwt::algorithm::mldsa44(mldsa44_pub_key, "", "", "")).verify(decoded));
+	EXPECT_THROW(jwt::verify<TypeParam>()
+					 .allow_algorithm(jwt::algorithm::mldsa44(mldsa44_pub_key_invalid, "", "", ""))
+					 .verify(decoded),
+				 jwt::error::signature_verification_exception);
+	EXPECT_THROW(
+		jwt::verify<TypeParam>().allow_algorithm(jwt::algorithm::mldsa65(mldsa65_pub_key, "", "", "")).verify(decoded),
+		jwt::error::token_verification_exception);
+}
+
+TYPED_TEST(TokenTest, CreateTokenMLDSA65) {
+	auto token = jwt::create<TypeParam>().set_issuer("auth0").set_type("JWS").sign(
+		jwt::algorithm::mldsa65("", mldsa65_priv_key, "", ""));
+	auto decoded = jwt::decode<TypeParam>(token);
+
+	EXPECT_EQ("ML-DSA-65", decoded.get_algorithm());
+	EXPECT_EQ(3309u, decoded.get_signature().size());
+	EXPECT_NO_THROW(
+		jwt::verify<TypeParam>().allow_algorithm(jwt::algorithm::mldsa65(mldsa65_pub_key, "", "", "")).verify(decoded));
+	EXPECT_THROW(jwt::verify<TypeParam>()
+					 .allow_algorithm(jwt::algorithm::mldsa65(mldsa65_pub_key_invalid, "", "", ""))
+					 .verify(decoded),
+				 jwt::error::signature_verification_exception);
+	EXPECT_THROW(
+		jwt::verify<TypeParam>().allow_algorithm(jwt::algorithm::mldsa87(mldsa87_pub_key, "", "", "")).verify(decoded),
+		jwt::error::token_verification_exception);
+}
+
+TYPED_TEST(TokenTest, CreateTokenMLDSA87) {
+	auto token = jwt::create<TypeParam>().set_issuer("auth0").set_type("JWS").sign(
+		jwt::algorithm::mldsa87("", mldsa87_priv_key, "", ""));
+	auto decoded = jwt::decode<TypeParam>(token);
+
+	EXPECT_EQ("ML-DSA-87", decoded.get_algorithm());
+	EXPECT_EQ(4627u, decoded.get_signature().size());
+	EXPECT_NO_THROW(
+		jwt::verify<TypeParam>().allow_algorithm(jwt::algorithm::mldsa87(mldsa87_pub_key, "", "", "")).verify(decoded));
+	EXPECT_THROW(jwt::verify<TypeParam>()
+					 .allow_algorithm(jwt::algorithm::mldsa87(mldsa87_pub_key_invalid, "", "", ""))
+					 .verify(decoded),
+				 jwt::error::signature_verification_exception);
+	EXPECT_THROW(
+		jwt::verify<TypeParam>().allow_algorithm(jwt::algorithm::mldsa44(mldsa44_pub_key, "", "", "")).verify(decoded),
+		jwt::error::token_verification_exception);
+}
+
+TYPED_TEST(TokenTest, CreateTokenMLDSANoPrivate) {
+	EXPECT_THROW(jwt::create<TypeParam>().set_issuer("auth0").sign(jwt::algorithm::mldsa65(mldsa65_pub_key)),
+				 jwt::error::signature_generation_exception);
+}
+
+// RFC 9964 Section 3: a key may only be used with the algorithm it belongs to
+TYPED_TEST(TokenTest, MLDSAKeyOfOtherAlgorithm) {
+	EXPECT_THROW(jwt::algorithm::mldsa65{""}, jwt::error::ecdsa_exception);
+	EXPECT_THROW(jwt::algorithm::mldsa65{mldsa44_pub_key}, jwt::error::ecdsa_exception);
+	EXPECT_THROW(jwt::algorithm::mldsa65("", mldsa87_priv_key), jwt::error::ecdsa_exception);
+	EXPECT_THROW(jwt::algorithm::mldsa65{rsa_pub_key}, jwt::error::ecdsa_exception);
+	EXPECT_THROW(jwt::algorithm::mldsa65{ed25519_pub_key}, jwt::error::ecdsa_exception);
+}
+
+TYPED_TEST(TokenTest, VerifyMLDSAChangedSignature) {
+	const jwt::algorithm::mldsa65 alg{mldsa65_pub_key, mldsa65_priv_key};
+	std::error_code ec;
+	const auto signature = alg.sign("testdata", ec);
+	ASSERT_FALSE(!!ec);
+	alg.verify("testdata", signature, ec);
+	EXPECT_FALSE(!!ec);
+
+	auto flipped = signature;
+	flipped[0] = static_cast<char>(flipped[0] ^ 1);
+	for (const auto& bad : {flipped, signature + '\0', signature.substr(1), std::string{}}) {
+		alg.verify("testdata", bad, ec);
+		EXPECT_TRUE(!!ec);
+	}
+	alg.verify("testdatA", signature, ec);
+	EXPECT_TRUE(!!ec);
+}
+#endif

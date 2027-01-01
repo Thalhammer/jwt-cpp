@@ -70,6 +70,11 @@
 #define JWT_OPENSSL_1_1_1
 #endif
 
+// ML-DSA was added in OpenSSL 3.5. Not enabled for LibreSSL and wolfSSL.
+#if OPENSSL_VERSION_NUMBER >= 0x30500000L && !defined(LIBRESSL_VERSION_NUMBER) && !defined(LIBWOLFSSL_VERSION_HEX)
+#define JWT_OPENSSL_3_5
+#endif
+
 #ifndef JWT_CLAIM_EXPLICIT
 #define JWT_CLAIM_EXPLICIT explicit
 #endif
@@ -1337,6 +1342,109 @@ namespace jwt {
 			return res;
 		}
 #endif
+
+#if defined(JWT_OPENSSL_3_5)
+		/**
+		 * Create public key from an "AKP" (Algorithm Key Pair) JSON Web Key. This is defined in
+		 * [RFC 9964 Section 3](https://www.rfc-editor.org/rfc/rfc9964#section-3)
+		 * Using the required "alg" (Algorithm) and "pub" (Public Key) Parameters.
+		 *
+		 * Requires at least OpenSSL 3.5.
+		 *
+		 * \tparam Decode is callable, taking a string_type and returns a string_type.
+		 * It should ensure the padding of the input and then base64url decode and
+		 * return the results.
+		 * \param alg		string containing the algorithm name; "ML-DSA-44", "ML-DSA-65" or "ML-DSA-87"
+		 * \param pub		string containing base64url encoded public key
+		 * \param decode	The function to decode the public key
+		 * \param ec		error_code for error_detection (gets cleared if no error occur
+		 * \return 		public key in PEM format
+		 */
+		template<typename Decode>
+		std::string create_public_key_from_akp_components(const std::string& alg, const std::string& pub, Decode decode,
+														  std::error_code& ec) {
+			ec.clear();
+			if (alg != "ML-DSA-44" && alg != "ML-DSA-65" && alg != "ML-DSA-87") {
+				ec = error::ecdsa_error::invalid_key;
+				return {};
+			}
+
+			const auto decoded_pub = decode(pub);
+			// OpenSSL rejects any length other than the one fixed for the parameter set
+			evp_pkey_handle pkey(EVP_PKEY_new_raw_public_key_ex(
+				nullptr, alg.c_str(), nullptr, reinterpret_cast<const unsigned char*>(decoded_pub.data()),
+				decoded_pub.size()));
+			if (!pkey) {
+				ec = error::ecdsa_error::invalid_key;
+				return {};
+			}
+
+			auto pub_key_bio = make_mem_buf_bio();
+			if (!pub_key_bio) {
+				ec = error::ecdsa_error::create_mem_bio_failed;
+				return {};
+			}
+			if (PEM_write_bio_PUBKEY(pub_key_bio.get(), pkey.get()) != 1) {
+				ec = error::ecdsa_error::load_key_bio_write;
+				return {};
+			}
+			return write_bio_to_string<error::ecdsa_error>(pub_key_bio, ec);
+		}
+
+		/**
+		 * Create public key from an "AKP" (Algorithm Key Pair) JSON Web Key. This is defined in
+		 * [RFC 9964 Section 3](https://www.rfc-editor.org/rfc/rfc9964#section-3)
+		 *
+		 * \tparam Decode is callable, taking a string_type and returns a string_type.
+		 * \param alg		string containing the algorithm name; "ML-DSA-44", "ML-DSA-65" or "ML-DSA-87"
+		 * \param pub		string containing base64url encoded public key
+		 * \param decode	The function to decode the public key
+		 * \return 		public key in PEM format
+		 * \throw			ecdsa_exception if an error occurred
+		 */
+		template<typename Decode>
+		std::string create_public_key_from_akp_components(const std::string& alg, const std::string& pub,
+														  Decode decode) {
+			std::error_code ec;
+			auto res = create_public_key_from_akp_components(alg, pub, decode, ec);
+			error::throw_if_error(ec);
+			return res;
+		}
+
+#ifndef JWT_DISABLE_BASE64
+		/**
+		 * Create public key from an "AKP" (Algorithm Key Pair) JSON Web Key. This is defined in
+		 * [RFC 9964 Section 3](https://www.rfc-editor.org/rfc/rfc9964#section-3)
+		 *
+		 * \param alg	string containing the algorithm name; "ML-DSA-44", "ML-DSA-65" or "ML-DSA-87"
+		 * \param pub	string containing base64url encoded public key
+		 * \param ec	error_code for error_detection (gets cleared if no error occur
+		 * \return 	public key in PEM format
+		 */
+		inline std::string create_public_key_from_akp_components(const std::string& alg, const std::string& pub,
+																 std::error_code& ec) {
+			auto decode = [](const std::string& token) {
+				return base::decode<alphabet::base64url>(base::pad<alphabet::base64url>(token));
+			};
+			return create_public_key_from_akp_components(alg, pub, std::move(decode), ec);
+		}
+		/**
+		 * Create public key from an "AKP" (Algorithm Key Pair) JSON Web Key. This is defined in
+		 * [RFC 9964 Section 3](https://www.rfc-editor.org/rfc/rfc9964#section-3)
+		 *
+		 * \param alg	string containing the algorithm name; "ML-DSA-44", "ML-DSA-65" or "ML-DSA-87"
+		 * \param pub	string containing base64url encoded public key
+		 * \return 	public key in PEM format
+		 * \throw		ecdsa_exception if an error occurred
+		 */
+		inline std::string create_public_key_from_akp_components(const std::string& alg, const std::string& pub) {
+			std::error_code ec;
+			auto res = create_public_key_from_akp_components(alg, pub, ec);
+			error::throw_if_error(ec);
+			return res;
+		}
+#endif
+#endif // JWT_OPENSSL_3_5
 	} // namespace helper
 
 	/**
@@ -1931,6 +2039,111 @@ namespace jwt {
 			const std::string alg_name;
 		};
 #endif
+#if defined(JWT_OPENSSL_3_5)
+		/**
+		 * \brief Base class for ML-DSA family of algorithms
+		 *
+		 * https://www.rfc-editor.org/rfc/rfc9964
+		 *
+		 * ML-DSA ([FIPS 204](https://csrc.nist.gov/pubs/fips/204/final)) was introduced in OpenSSL 3.5, so these
+		 * algorithms are only available when building against this version or higher. They are not enabled for
+		 * LibreSSL or wolfSSL.
+		 *
+		 * \note Signatures are 2420 to 4627 bytes, tokens may exceed the header size limit of some HTTP servers.
+		 */
+		struct mldsa {
+			/**
+			 * Construct new ML-DSA algorithm
+			 * \param public_key ML-DSA public key in PEM format
+			 * \param private_key ML-DSA private key or empty string if not available. If empty, signing will always
+			 * fail.
+			 * \param public_key_password Password to decrypt public key pem.
+			 * \param private_key_password Password
+			 * to decrypt private key pem.
+			 * \param name Name of the algorithm, the key must belong to the same parameter set
+			 */
+			mldsa(const std::string& public_key, const std::string& private_key, const std::string& public_key_password,
+				  const std::string& private_key_password, std::string name)
+				: alg_name(std::move(name)) {
+				if (!private_key.empty()) {
+					pkey = helper::load_private_key_from_string<error::ecdsa_error>(private_key, private_key_password);
+				} else if (!public_key.empty()) {
+					pkey = helper::load_public_key_from_string<error::ecdsa_error>(public_key, public_key_password);
+				} else
+					throw error::ecdsa_exception(error::ecdsa_error::no_key_provided);
+
+				// RFC 9964 ties each key to exactly one algorithm
+				if (EVP_PKEY_is_a(pkey.get(), alg_name.c_str()) != 1)
+					throw error::ecdsa_exception(error::ecdsa_error::invalid_key);
+			}
+			/**
+			 * Sign jwt data
+			 * \param data The data to sign
+			 * \param ec error_code filled with details on error
+			 * \return ML-DSA signature for the given data
+			 */
+			std::string sign(const std::string& data, std::error_code& ec) const {
+				ec.clear();
+				auto ctx = helper::make_evp_md_ctx();
+				if (!ctx) {
+					ec = error::signature_generation_error::create_context_failed;
+					return {};
+				}
+				// The defaults are pure ML-DSA with an empty context string, as required by RFC 9964
+				if (EVP_DigestSignInit(ctx.get(), nullptr, nullptr, nullptr, pkey.get()) != 1) {
+					ec = error::signature_generation_error::signinit_failed;
+					return {};
+				}
+
+				size_t len = EVP_PKEY_size(pkey.get());
+				std::string res(len, '\0');
+				if (EVP_DigestSign(ctx.get(), reinterpret_cast<unsigned char*>(&res[0]), &len,
+								   reinterpret_cast<const unsigned char*>(data.data()), data.size()) != 1) {
+					ec = error::signature_generation_error::signfinal_failed;
+					return {};
+				}
+
+				res.resize(len);
+				return res;
+			}
+
+			/**
+			 * Check if signature is valid
+			 * \param data The data to check signature against
+			 * \param signature Signature provided by the jwt
+			 * \param ec Filled with details on error
+			 */
+			void verify(const std::string& data, const std::string& signature, std::error_code& ec) const {
+				ec.clear();
+				auto ctx = helper::make_evp_md_ctx();
+				if (!ctx) {
+					ec = error::signature_verification_error::create_context_failed;
+					return;
+				}
+				if (EVP_DigestVerifyInit(ctx.get(), nullptr, nullptr, nullptr, pkey.get()) != 1) {
+					ec = error::signature_verification_error::verifyinit_failed;
+					return;
+				}
+				if (EVP_DigestVerify(ctx.get(), reinterpret_cast<const unsigned char*>(signature.data()),
+									 signature.size(), reinterpret_cast<const unsigned char*>(data.data()),
+									 data.size()) != 1) {
+					ec = error::signature_verification_error::verifyfinal_failed;
+					return;
+				}
+			}
+			/**
+			 * Returns the algorithm name provided to the constructor
+			 * \return algorithm's name
+			 */
+			std::string name() const { return alg_name; }
+
+		private:
+			/// OpenSSL struct containing keys
+			helper::evp_pkey_handle pkey;
+			/// algorithm's name
+			const std::string alg_name;
+		};
+#endif // JWT_OPENSSL_3_5
 		/**
 		 * \brief Base class for PSS-RSA family of algorithms
 		 */
@@ -2252,6 +2465,72 @@ namespace jwt {
 		};
 #endif // !LIBRESSL_VERSION_NUMBER
 #endif // !JWT_OPENSSL_1_0_0 && !JWT_OPENSSL_1_1_0
+
+#if defined(JWT_OPENSSL_3_5)
+		/**
+		 * ML-DSA-44 algorithm
+		 *
+		 * https://www.rfc-editor.org/rfc/rfc9964
+		 *
+		 * Requires at least OpenSSL 3.5. Note: Not enabled for LibreSSL or wolfSSL.
+		 */
+		struct mldsa44 : public mldsa {
+			/**
+			 * Construct new instance of algorithm
+			 * \param public_key ML-DSA-44 public key in PEM format
+			 * \param private_key ML-DSA-44 private key or empty string if not available. If empty, signing will
+			 * always fail.
+			 * \param public_key_password Password to decrypt public key pem.
+			 * \param private_key_password Password
+			 * to decrypt private key pem.
+			 */
+			explicit mldsa44(const std::string& public_key, const std::string& private_key = "",
+							 const std::string& public_key_password = "", const std::string& private_key_password = "")
+				: mldsa(public_key, private_key, public_key_password, private_key_password, "ML-DSA-44") {}
+		};
+		/**
+		 * ML-DSA-65 algorithm
+		 *
+		 * https://www.rfc-editor.org/rfc/rfc9964
+		 *
+		 * Requires at least OpenSSL 3.5. Note: Not enabled for LibreSSL or wolfSSL.
+		 */
+		struct mldsa65 : public mldsa {
+			/**
+			 * Construct new instance of algorithm
+			 * \param public_key ML-DSA-65 public key in PEM format
+			 * \param private_key ML-DSA-65 private key or empty string if not available. If empty, signing will
+			 * always fail.
+			 * \param public_key_password Password to decrypt public key pem.
+			 * \param private_key_password Password
+			 * to decrypt private key pem.
+			 */
+			explicit mldsa65(const std::string& public_key, const std::string& private_key = "",
+							 const std::string& public_key_password = "", const std::string& private_key_password = "")
+				: mldsa(public_key, private_key, public_key_password, private_key_password, "ML-DSA-65") {}
+		};
+		/**
+		 * ML-DSA-87 algorithm
+		 *
+		 * https://www.rfc-editor.org/rfc/rfc9964
+		 *
+		 * Requires at least OpenSSL 3.5. Note: Not enabled for LibreSSL or wolfSSL.
+		 */
+		struct mldsa87 : public mldsa {
+			/**
+			 * Construct new instance of algorithm
+			 * \param public_key ML-DSA-87 public key in PEM format
+			 * \param private_key ML-DSA-87 private key or empty string if not available. If empty, signing will
+			 * always fail.
+			 * \param public_key_password Password to decrypt public key pem.
+			 * \param private_key_password Password
+			 * to decrypt private key pem.
+			 */
+			explicit mldsa87(const std::string& public_key, const std::string& private_key = "",
+							 const std::string& public_key_password = "", const std::string& private_key_password = "")
+				: mldsa(public_key, private_key, public_key_password, private_key_password, "ML-DSA-87") {}
+		};
+#endif // JWT_OPENSSL_3_5
 
 		/**
 		 * PS256 algorithm
