@@ -31,12 +31,12 @@ jwt-cpp comprehensively supports all algorithms specified in the standard. Its m
 
 For completeness, here is a list of all supported algorithms:
 
-| HMSC  | RSA   | ECDSA  | PSS   | EdDSA   |
-| ----- | ----- | ------ | ----- | ------- |
-| HS256 | RS256 | ES256  | PS256 | Ed25519 |
-| HS384 | RS384 | ES384  | PS384 | Ed448   |
-| HS512 | RS512 | ES512  | PS512 |         |
-|       |       | ES256K |       |         |
+| HMSC  | RSA   | ECDSA  | PSS   | EdDSA   | ML-DSA (OpenSSL 3.5+) |
+| ----- | ----- | ------ | ----- | ------- | --------------------- |
+| HS256 | RS256 | ES256  | PS256 | Ed25519 | ML-DSA-44             |
+| HS384 | RS384 | ES384  | PS384 | Ed448   | ML-DSA-65             |
+| HS512 | RS512 | ES512  | PS512 |         | ML-DSA-87             |
+|       |       | ES256K |       |         |                       |
 
 ## Getting Started
 
